@@ -29,8 +29,13 @@ const place = ([x, y]: XY) => ({
 
 /** Bảng tên trên sân chỉ đủ chỗ cho hai chữ cuối: "Dương Gia Huy" thành "Gia Huy". */
 const shortName = (c: Card) => c.name.split(" ").slice(-2).join(" ");
-/** Đứng gần biên thì đẩy bảng tên vào trong sân. */
-const tagShift = (x: number) => `${-50 - 28 * Math.min(1, Math.max(0, x - 7)) + 28 * Math.min(1, Math.max(0, 2 - x))}%`;
+/** Đứng gần biên thì đẩy bảng tên vào trong sân; đứng cụm ba người giữa lưới thì đẩy hai bảng tên ra hai phía. */
+const near = (v: number, at: number, reach: number) => Math.max(0, 1 - Math.abs(v - at) / reach);
+const tagShift = ([x, y]: XY, bunched: boolean) => {
+  const edge = 28 * Math.min(1, Math.max(0, 2 - x)) - 28 * Math.min(1, Math.max(0, x - 7));
+  const apart = bunched && y < 1.3 ? 20 * (near(x, 5.85, 0.8) - near(x, 3.15, 0.8)) : 0;
+  return `${-50 + edge + apart}%`;
+};
 
 export default function Tactics({ cards }: { cards: Card[] }) {
   const [lineup, setLineup] = useState<Lineup>({});
@@ -316,7 +321,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                     data-lifted={drag?.from === s || undefined}
                     data-receiving={receiving || undefined}
                     data-up={tagUp || undefined}
-                    data-low={(defending && live && rival !== "middle" && need === "MB") || undefined}
+                    data-low={(defending && need === "MB") || undefined}
                     aria-pressed={pickedSlot === s}
                     aria-label={`Vùng ${rot.zone[s]}, ô ${POSITION_NAME[need]}: ${card ? `${card.name}, ${fit === "ok" ? "đúng vị trí" : "trái vị trí"}` : "còn trống"}`}
                     aria-disabled={running}
@@ -325,7 +330,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                   >
                     <span className="disc">{seen ? <Face card={seen} /> : need}</span>
                     {fit && <span className="mark" aria-hidden="true">{fit === "ok" ? "✓" : "!"}</span>}
-                    {seen && <span className="tag" style={{ translate: tagShift(frame.spots[s][0]) }}><b>{need}</b> {shortName(seen)}</span>}
+                    {seen && <span className="tag" style={{ translate: tagShift(frame.spots[s], defending) }}><b>{need}</b> {shortName(seen)}</span>}
                   </button>
                 );
               })}

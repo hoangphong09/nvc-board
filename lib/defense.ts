@@ -2,8 +2,9 @@ import { POSITION_NAME } from "./card";
 import { clamp, ease, front, mix, ROTATIONS, SLOT_ROLE, SLOTS, spots, type Ball, type Frame, type Move, type Slot, type Spots, type XY } from "./tactics";
 
 /*
- * Phòng thủ vòng ngoài (perimeter), kiểu phổ biến nhất khi chơi 5-1: hai người chắn, người biên còn lại lùi về vạch 3 m,
- * ba người hàng sau giữ dọc biên, cuối sân và đường chéo. Cùng hệ tọa độ mét với tactics.ts, y âm là sân đối phương.
+ * Ba người hàng trên đứng cụm giữa lưới rồi di chuyển chắn theo đường chuyền của đối phương (Phong chốt).
+ * Bóng ra biên: hai người gần nhất chắn, người còn lại lùi ra đỡ bỏ nhỏ. Bóng vào giữa: cả ba cùng chắn.
+ * Ba người hàng sau giữ dọc biên, cuối sân và đường chéo. Cùng hệ tọa độ mét với tactics.ts, y âm là sân đối phương.
  */
 export const ATTACKS = ["left", "middle", "right"] as const;
 /** Đối phương đập từ phía nào, tính theo phía người xem. */
@@ -30,41 +31,41 @@ function jobOf(r: number, s: Slot): Job {
 }
 
 const READY: Record<Job, XY> = {
-  leftFront: [1.6, 0.85], middleFront: [4.5, 0.85], rightFront: [7.4, 0.85],
+  leftFront: [3.1, 0.85], middleFront: [4.5, 0.85], rightFront: [5.9, 0.85],
   leftBack: [1.8, 5.6], middleBack: [4.5, 7.6], rightBack: [7.2, 5.6],
 };
 
 const GUARD: Record<Attack, Record<Job, XY>> = {
   right: {
-    rightFront: [8.15, 0.75], middleFront: [6.95, 0.75], leftFront: [2.2, 3.2],
+    rightFront: [8.15, 0.75], middleFront: [6.95, 0.75], leftFront: [2.6, 2.9],
     rightBack: [8.3, 6.1], middleBack: [5.2, 8.1], leftBack: [1.3, 5.7],
   },
   left: {
-    leftFront: [0.85, 0.75], middleFront: [2.05, 0.75], rightFront: [6.8, 3.2],
+    leftFront: [0.85, 0.75], middleFront: [2.05, 0.75], rightFront: [6.7, 2.9],
     leftBack: [0.7, 6.1], middleBack: [3.8, 8.1], rightBack: [7.7, 5.7],
   },
   middle: {
-    middleFront: [4.5, 0.75], leftFront: [2, 2.6], rightFront: [7, 2.6],
+    leftFront: [3.2, 0.75], middleFront: [4.5, 0.75], rightFront: [5.8, 0.75],
     leftBack: [1.5, 5.3], middleBack: [4.5, 7.9], rightBack: [7.5, 5.3],
   },
 };
 
 const DIGGER: Record<Attack, Job> = { right: "leftBack", left: "middleBack", middle: "leftBack" };
 /** Bóng đỡ lên thường không sát lưới như bóng bước một. */
-const SETTER: XY = [5.7, 1.7];
+const SETTER: Record<Attack, XY> = { left: [5.4, 1.7], middle: [5.7, 2.5], right: [5.4, 1.7] };
 const RIVAL_SETTER: XY = [3, -0.85];
 
 export const ready = (r: number): Spots => spots((s) => READY[jobOf(r, s)]);
 const guard = (r: number, a: Attack): Spots => spots((s) => GUARD[a][jobOf(r, s)]);
 
-export const D = { set: 1.7, move: 2, guard: 3.6, hit: 5, dig: 5.6, up: 6.9, end: 7.8 } as const;
+export const D = { set: 1.7, move: 1.8, guard: 3.6, hit: 5, dig: 5.6, up: 6.9, end: 7.8 } as const;
 
 export function defenseAt(r: number, a: Attack, t: number): Frame {
   const [from, to] = [ready(r), guard(r, a)];
   const players = spots((s) => {
     const at = mix(from[s], to[s], ease(clamp((t - D.move) / (D.guard - D.move))));
     // Đỡ được bóng thì chuyền hai chạy tới chỗ bóng rơi.
-    return s === "s" ? mix(at, [SETTER[0], SETTER[1] + 0.1], ease(clamp((t - D.dig + 0.2) / (D.up - D.dig)))) : at;
+    return s === "s" ? mix(at, SETTER[a], ease(clamp((t - D.dig + 0.2) / (D.up - D.dig)))) : at;
   });
   return { spots: players, ball: ballAt(r, a, t) };
 }
@@ -80,7 +81,7 @@ function ballAt(r: number, a: Attack, t: number): Ball {
     [D.set, [5.5, -3.5], RIVAL_SETTER, 0.8],
     [D.hit, RIVAL_SETTER, hit, 1],
     [D.dig, hit, digSpot(r, a), 0.15],
-    [D.end, digSpot(r, a), [SETTER[0], SETTER[1] - 0.7], 1],
+    [D.end, digSpot(r, a), [SETTER[a][0], SETTER[a][1] - 0.7], 1],
   ];
   const i = legs.findIndex(([end]) => t < end);
   const [end, from, to, height] = legs[i < 0 ? legs.length - 1 : i];
@@ -110,18 +111,18 @@ export function explain(r: number, a: Attack, t: number) {
   const who = (job: Job) => POSITION_NAME[SLOT_ROLE[SLOTS.find((s) => jobOf(r, s) === job)!]];
   const [upRight, backRight] = [who("rightFront"), who("rightBack")];
   const low = (s: string) => s.toLowerCase();
-  if (t < D.set) return "Thế thủ ban đầu: ba người sát lưới chờ chắn, ba người phía sau chờ đỡ.";
+  if (t < D.set) return "Thế thủ ban đầu: ba người hàng trên đứng cụm giữa lưới, ba người hàng sau chờ đỡ.";
   if (t < D.guard)
     return {
-      right: `${upRight} và phụ công chắn đôi bên phải. Chủ công hàng trên lùi về vạch 3 m, đỡ bóng bỏ nhỏ.`,
-      left: `Chủ công và phụ công chắn đôi bên trái. ${upRight} lùi về vạch 3 m, đỡ bóng bỏ nhỏ.`,
-      middle: "Phụ công chắn một mình ở giữa. Hai người biên lùi ra, đỡ bóng bỏ nhỏ.",
+      right: `Bóng chuyền ra biên phải: ${low(upRight)} và phụ công sang chắn đôi. Chủ công hàng trên lùi ra đỡ bóng bỏ nhỏ.`,
+      left: `Bóng chuyền ra biên trái: chủ công và phụ công sang chắn đôi. ${upRight} lùi ra đỡ bóng bỏ nhỏ.`,
+      middle: "Bóng chuyền vào giữa: cả ba người hàng trên khép lại, cùng chắn.",
     }[a];
   if (t < D.dig)
     return {
       right: `${backRight} giữ dọc biên phải, chủ công hàng sau giữ cuối sân, libero đỡ đường chéo.`,
       left: `Libero giữ dọc biên trái, chủ công hàng sau giữ cuối sân, ${low(backRight)} đỡ đường chéo.`,
-      middle: `Libero và ${low(backRight)} dâng lên giữ hai bên, chủ công hàng sau giữ cuối sân.`,
+      middle: `Libero và ${low(backRight)} dâng lên giữ hai bên và đỡ bóng bỏ nhỏ, chủ công hàng sau giữ cuối sân.`,
     }[a];
   return `${a === "left" ? "Chủ công hàng sau" : "Libero"} đỡ được, bóng lên cho chuyền hai. Đội nhà chuyển sang phản công.`;
 }
