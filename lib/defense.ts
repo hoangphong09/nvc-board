@@ -52,8 +52,8 @@ const GUARD: Record<Attack, Record<Job, XY>> = {
 
 const DIGGER: Record<Attack, Job> = { right: "leftBack", left: "middleBack", middle: "leftBack" };
 /** Bóng đỡ lên thường không sát lưới như bóng bước một. */
-const SETTER: Record<Attack, XY> = { left: [5.4, 1.7], middle: [5.7, 2.5], right: [5.4, 1.7] };
-const RIVAL_SETTER: XY = [3, -0.85];
+export const SETTER: Record<Attack, XY> = { left: [5.4, 1.7], middle: [5.7, 2.5], right: [5.4, 1.7] };
+export const RIVAL_SETTER: XY = [3, -0.85];
 
 export const ready = (r: number): Spots => spots((s) => READY[jobOf(r, s)]);
 const guard = (r: number, a: Attack): Spots => spots((s) => GUARD[a][jobOf(r, s)]);
@@ -77,17 +77,26 @@ const digSpot = (r: number, a: Attack): XY => {
 
 function ballAt(r: number, a: Attack, t: number): Ball {
   const hit: XY = [RIVALS[a].x, -0.35];
-  const legs: [end: number, from: XY, to: XY, height: number][] = [
-    [D.set, [5.5, -3.5], RIVAL_SETTER, 0.8],
-    [D.hit, RIVAL_SETTER, hit, 1],
-    [D.dig, hit, digSpot(r, a), 0.15],
-    [D.end, digSpot(r, a), [SETTER[a][0], SETTER[a][1] - 0.7], 1],
-  ];
+  return flight(
+    [
+      [D.set, [5.5, -3.5], RIVAL_SETTER, 0.8],
+      [D.hit, RIVAL_SETTER, hit, 1],
+      [D.dig, hit, digSpot(r, a), 0.15],
+      [D.up, digSpot(r, a), [SETTER[a][0], SETTER[a][1] - 0.7], 1],
+    ],
+    t,
+  );
+}
+
+export type Leg = [end: number, from: XY, to: XY, height: number];
+/** Bóng bay qua từng chặng nối tiếp nhau, hết chặng cuối thì đứng yên. */
+export function flight(legs: Leg[], t: number, begin = 0): Ball {
   const i = legs.findIndex(([end]) => t < end);
-  const [end, from, to, height] = legs[i < 0 ? legs.length - 1 : i];
-  const begin = i > 0 ? legs[i - 1][0] : i < 0 ? D.dig : 0;
-  const k = clamp((t - begin) / ((end === D.end ? D.up : end) - begin));
-  return { at: mix(from, to, k), lift: Math.sin(Math.PI * k) * height, seen: clamp(t * 5) };
+  const n = i < 0 ? legs.length - 1 : i;
+  const [end, from, to, height] = legs[n];
+  const t0 = n ? legs[n - 1][0] : begin;
+  const k = clamp((t - t0) / (end - t0));
+  return { at: mix(from, to, k), lift: Math.sin(Math.PI * k) * height, seen: clamp((t - begin) * 5) };
 }
 
 /** Người đập bên kia lùi lấy đà rồi lao lên; hai người còn lại đứng yên. */
