@@ -36,6 +36,7 @@ export async function PATCH(req: Request, { params }: Context) {
     }
     if (keys) await removeImages(result.old);
     revalidatePath("/");
+    revalidatePath("/chien-thuat");
     return NextResponse.json(result.card);
   });
 }
@@ -51,6 +52,7 @@ export async function PUT(_req: Request, { params }: Context) {
     });
     if (!card) return missing();
     revalidatePath("/");
+    revalidatePath("/chien-thuat");
     return NextResponse.json(card);
   });
 }
@@ -71,6 +73,7 @@ export async function DELETE(req: Request, { params }: Context) {
     if (forever && !card.deletedAt) return fail("Hãy chuyển thẻ vào thùng rác trước.");
     if (forever) await removeImages([card.image, card.thumb]);
     revalidatePath("/");
+    revalidatePath("/chien-thuat");
     return NextResponse.json(card);
   });
 }

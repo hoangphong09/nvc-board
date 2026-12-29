@@ -3,6 +3,7 @@
 Trang xem và quản lý thẻ cầu thủ bóng chuyền NVC.
 
 - `/`: xem thẻ, lọc theo vị trí trên sân, theo hạng (UR, SSR, SR, R), xếp theo hạng, chỉ số, tên hoặc số áo. Dấu ? ở mỗi ô vị trí giải thích vị trí đó. Bấm vào thẻ để xem to; đường dẫn `/?the=<mã thẻ>` mở thẳng một thẻ.
+- `/chien-thuat`: kéo cầu thủ vào sáu vị trí của đội hình 5-1 (viền xanh là đúng vị trí, viền đỏ là trái vị trí), rồi bấm Giao bóng để xem cách di chuyển ở từng vòng xoay. Tọa độ và mốc thời gian nằm ở `lib/tactics.ts`. Đội hình lưu trong trình duyệt của người xem.
 - `/quan-ly`: đăng nhập bằng mật khẩu để thêm, sửa, xóa thẻ và đổi ảnh. Thẻ bị xóa nằm trong thùng rác, khôi phục được cho tới khi xóa hẳn.
 
 ## Dữ liệu nằm ở đâu
