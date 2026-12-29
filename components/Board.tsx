@@ -68,7 +68,6 @@ export default function Board({ cards }: { cards: Card[] }) {
     <>
       <header className="top">
         <h1>NVC Board</h1>
-        <p>{cards.length} thẻ cầu thủ</p>
         <Link href="/quan-ly">Quản lý thẻ</Link>
       </header>
       <div className="net" aria-hidden="true" />
@@ -82,9 +81,7 @@ export default function Board({ cards }: { cards: Card[] }) {
               <button key={p} className={`zone zone-${p}`} aria-pressed={on} onClick={() => setPosition(on ? null : p)}>
                 <span className="zone-text">
                   <strong>{POSITION_NAME[p]}</strong>
-                  <span>
-                    {p}, {here.length} thẻ
-                  </span>
+                  <span>{p}</span>
                 </span>
                 <span className="fan" aria-hidden="true">
                   {here.slice(0, 3).reverse().map((c) => (
@@ -126,7 +123,8 @@ export default function Board({ cards }: { cards: Card[] }) {
               <option value="number">Số áo</option>
             </select>
           </label>
-          <p className="found" role="status">
+          {/* Chỉ dành cho trình đọc màn hình */}
+          <p className="sr-only" role="status">
             {filtered && `Thấy ${shown.length} thẻ`}
           </p>
           {filtered && (
@@ -139,9 +137,7 @@ export default function Board({ cards }: { cards: Card[] }) {
         {groups.map(([rarity, list]) => (
           <section key={rarity ?? "all"} className="group" aria-label={rarity ? `Hạng ${rarity}` : "Các thẻ"}>
             {rarity && (
-              <h2 data-rarity={rarity}>
-                {rarity} <span>{list.length} thẻ</span>
-              </h2>
+              <h2 data-rarity={rarity}>{rarity}</h2>
             )}
             <ul className="cards">
               {list.map((c) => (

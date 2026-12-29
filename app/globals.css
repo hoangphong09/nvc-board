@@ -27,7 +27,6 @@ h1, h2, strong { font-family: var(--display); font-weight: 800; line-height: 1.1
 .top { display: flex; align-items: baseline; gap: 1.25rem; padding: 1.1rem var(--side) .9rem; }
 .top, main { --side: clamp(1rem, 4vw, 3.5rem); }
 .top h1 { font-size: 2.25rem; }
-.top p { color: var(--mist); }
 .top a { margin-left: auto; }
 .net {
   height: 30px; border-top: 7px solid var(--chalk); border-bottom: 2px solid var(--chalk);
@@ -68,7 +67,7 @@ input::placeholder { color: #9dbcb0; }
 .tools input { flex: 0 1 17rem; }
 .sort { display: flex; align-items: center; gap: .6rem; color: var(--mist); }
 .sort select { color: var(--chalk); }
-.found { margin-left: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .plain { text-decoration: underline; text-underline-offset: .25em; min-height: 2.75rem; }
 .solid, .line, .danger { min-height: 2.75rem; padding: 0 1.15rem; border-radius: 4px; font-weight: 600; }
 .solid { background: var(--cream); color: var(--ink); }
@@ -79,8 +78,7 @@ input::placeholder { color: #9dbcb0; }
 /* Lưới thẻ */
 .group { padding-top: 1rem; }
 .group + .group { padding-top: 2.5rem; }
-.group h2 { font-size: 2rem; color: var(--tint); display: flex; align-items: baseline; gap: .75rem; padding-bottom: 1rem; }
-.group h2 span { font: 400 1rem var(--font-body); color: var(--mist); }
+.group h2 { font-size: 2rem; color: var(--tint); padding-bottom: 1rem; }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 44%), 1fr)); gap: 1.4rem 1.1rem; }
 .cards button { width: 100%; display: grid; gap: .4rem; justify-items: center; border-radius: 12px; }
 .cards img { width: 100%; }
@@ -139,7 +137,7 @@ form input, form select { width: 100%; }
 
 @media (max-width: 760px) {
   .top { flex-wrap: wrap; gap: .25rem 1rem; }
-  .top h1 { font-size: 1.9rem; } .top p { display: none; }
+  .top h1 { font-size: 1.9rem; }
   .court { grid-auto-rows: 8.2rem; }
   .zone { padding: .6rem .6rem; }
   .zone strong { font-size: 1.25rem; white-space: nowrap; } .zone-text { font-size: .875rem; }
