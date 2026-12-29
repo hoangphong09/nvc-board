@@ -21,6 +21,11 @@ const place = ([x, y]: XY) => ({
   top: `${((y - VIEW.top) / VIEW.height) * 100}%`,
 });
 
+/** Bảng tên trên sân chỉ đủ chỗ cho hai chữ cuối: "Dương Gia Huy" thành "Gia Huy". */
+const shortName = (c: Card) => c.name.split(" ").slice(-2).join(" ");
+/** Đứng gần biên thì đẩy bảng tên vào trong sân. */
+const tagShift = (x: number) => `${-50 - 28 * Math.min(1, Math.max(0, x - 7)) + 28 * Math.min(1, Math.max(0, 2 - x))}%`;
+
 export default function Tactics({ cards }: { cards: Card[] }) {
   const [lineup, setLineup] = useState<Lineup>({});
   const [pick, setPick] = useState<Pick>(null);
@@ -31,6 +36,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const [frame, setFrame] = useState<Frame>(() => ({ spots: base(0), ball: null }));
   const [drag, setDrag] = useState<Drag | null>(null);
   const [said, setSaid] = useState("");
+  const [wiped, setWiped] = useState<Lineup | null>(null);
   const raf = useRef(0);
   const court = useRef<HTMLDivElement>(null);
 
@@ -48,6 +54,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   }, [cards]);
   const change = (next: Lineup) => {
     setLineup(next);
+    setWiped(null);
     try {
       localStorage.setItem(SAVED, JSON.stringify(next));
     } catch {}
@@ -73,6 +80,15 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     setTime(0);
     setSaid("");
     animate(0.8, (t) => setFrame({ spots: between(from, to, t / 0.8), ball: null }));
+  };
+
+  const wipe = () => {
+    const old = lineup;
+    change({});
+    setPick(null);
+    goTo(rotation);
+    setWiped(old);
+    setSaid("Đã xóa đội hình.");
   };
 
   const serve = () => {
@@ -210,68 +226,63 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                 {r + 1}
               </button>
             ))}
-            <button
-              className="plain wipe"
-              hidden={!filled}
-              disabled={running}
-              onClick={() => {
-                change({});
-                goTo(rotation);
-              }}
-            >
-              Xóa hết
+            <button className="wipe" hidden={!filled} disabled={running} onClick={wipe} aria-label="Xóa đội hình, xếp lại từ đầu" title="Xếp lại từ đầu">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3.5 4.5v5h5M4 9.5A8.5 8.5 0 1 1 3.6 14" />
+              </svg>
             </button>
           </div>
 
-          <div className="pitch" ref={court} data-aim={Boolean(drag || pick) || undefined}>
-            <Lines rotation={rotation} drawn={phase === "go" || phase === "done" ? trail(time) : 0} />
-            <div className="call">
-              {phase === "setup" && filled && <button className="serve" onClick={serve}>Giao bóng</button>}
-              {phase === "done" && (
-                <>
-                  <button className="serve" onClick={serve}>Giao bóng lại</button>
-                  <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}>Sang vòng {((rotation + 1) % 6) + 1}</button>
-                </>
-              )}
+          <div className="stage">
+            <div className="pitch" ref={court} data-aim={Boolean(drag || pick) || undefined}>
+              <Lines rotation={rotation} drawn={phase === "go" || phase === "done" ? trail(time) : 0} />
+              {/* Nửa sân đối phương để trống, nên lời nhắc và nút nằm ở đó. */}
+              <div className="call" data-phase={phase}>
+                <p role="status">{caption}</p>
+                {phase === "done" ? (
+                  <>
+                    <button className="serve" onClick={serve}>Giao bóng lại</button>
+                    <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}>Sang vòng {((rotation + 1) % 6) + 1}</button>
+                  </>
+                ) : running ? null
+                : pickedSlot && lineup[pickedSlot] ? <button className="serve next" onClick={() => takeOut(pickedSlot)}>Đưa ra khỏi sân</button>
+                : filled ? <button className="serve" onClick={serve}>Giao bóng</button>
+                : wiped && <button className="serve next" onClick={() => { change(wiped); setSaid(""); }}>Hoàn tác</button>}
+              </div>
+              {SLOTS.map((s) => {
+                const card = byId(lineup[s]);
+                const seen = drag?.over === s ? drag.card : card;
+                const need = SLOT_ROLE[s];
+                const fit = seen ? (seen.position === need ? "ok" : "bad") : undefined;
+                // Hai người đứng sát nhau thì đưa bảng tên lên trên cho khỏi che.
+                const [x, y] = rot.receive[s];
+                const crowded = SLOTS.some((o) => Math.abs(rot.receive[o][0] - x) < 1.9 && rot.receive[o][1] > y && rot.receive[o][1] - y < 1.5);
+                const tagUp = (phase === "ready" && crowded) || ((phase === "go" || phase === "done") && need === "MB");
+                const receiving = phase === "ready" && time > T.ready * 0.6 && ["WS", "Li"].includes(need);
+                return (
+                  <button
+                    key={s}
+                    className="spot"
+                    style={place(frame.spots[s])}
+                    data-fit={fit}
+                    data-over={drag?.over === s || undefined}
+                    data-lifted={drag?.from === s || undefined}
+                    data-receiving={receiving || undefined}
+                    data-up={tagUp || undefined}
+                    aria-pressed={pickedSlot === s}
+                    aria-label={`Vùng ${rot.zone[s]}, ô ${POSITION_NAME[need]}: ${card ? `${card.name}, ${fit === "ok" ? "đúng vị trí" : "trái vị trí"}` : "còn trống"}`}
+                    aria-disabled={running}
+                    onPointerDown={(e) => grab(e, card, s)}
+                    onClick={press(() => !running && pressSlot(s))}
+                  >
+                    <span className="disc">{seen ? <Face card={seen} /> : need}</span>
+                    {fit && <span className="mark" aria-hidden="true">{fit === "ok" ? "✓" : "!"}</span>}
+                    {seen && <span className="tag" style={{ translate: tagShift(frame.spots[s][0]) }}><b>{need}</b> {shortName(seen)}</span>}
+                  </button>
+                );
+              })}
+              {frame.ball && <BallDot ball={frame.ball} />}
             </div>
-            {SLOTS.map((s) => {
-              const card = byId(lineup[s]);
-              const seen = drag?.over === s ? drag.card : card;
-              const need = SLOT_ROLE[s];
-              const fit = seen ? (seen.position === need ? "ok" : "bad") : undefined;
-              // Hai người đứng sát nhau thì đưa bảng tên lên trên cho khỏi che.
-              const [x, y] = rot.receive[s];
-              const crowded = SLOTS.some((o) => Math.abs(rot.receive[o][0] - x) < 1.9 && rot.receive[o][1] > y && rot.receive[o][1] - y < 1.5);
-              const tagUp = (phase === "ready" && crowded) || ((phase === "go" || phase === "done") && need === "MB");
-              const receiving = phase === "ready" && time > T.ready * 0.6 && ["WS", "Li"].includes(need);
-              return (
-                <button
-                  key={s}
-                  className="spot"
-                  style={place(frame.spots[s])}
-                  data-fit={fit}
-                  data-over={drag?.over === s || undefined}
-                  data-lifted={drag?.from === s || undefined}
-                  data-receiving={receiving || undefined}
-                  data-up={tagUp || undefined}
-                  aria-pressed={pickedSlot === s}
-                  aria-label={`Vùng ${rot.zone[s]}, ô ${POSITION_NAME[need]}: ${card ? `${card.name}, ${fit === "ok" ? "đúng vị trí" : "trái vị trí"}` : "còn trống"}`}
-                  aria-disabled={running}
-                  onPointerDown={(e) => grab(e, card, s)}
-                  onClick={press(() => !running && pressSlot(s))}
-                >
-                  <span className="disc">{seen ? <Face card={seen} /> : need}</span>
-                  {fit && <span className="mark" aria-hidden="true">{fit === "ok" ? "✓" : "!"}</span>}
-                  {seen && <span className="tag"><b>{need}</b> {seen.name}</span>}
-                </button>
-              );
-            })}
-            {frame.ball && <BallDot ball={frame.ball} />}
-          </div>
-
-          <div className="say">
-            <p role="status">{caption}</p>
-            {pickedSlot && lineup[pickedSlot] && <button className="line" onClick={() => takeOut(pickedSlot)}>Đưa ra khỏi sân</button>}
           </div>
         </section>
 
@@ -298,6 +309,8 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                     onClick={press(() => pressCard(c))}
                   >
                     <img src={imageUrl(c.thumb)} alt="" width={480} height={660} draggable={false} loading="lazy" />
+                    <b data-rarity={c.rarity} aria-hidden="true">{shortName(c)}</b>
+                    <i aria-hidden="true">{c.position}</i>
                     {on && <span>Trên sân</span>}
                   </button>
                 </li>
@@ -346,7 +359,6 @@ function Lines({ rotation, drawn }: { rotation: number; drawn: number }) {
       {Object.entries(ZONES).map(([n, [x, y]]) => (
         <text key={n} x={x} y={y + 0.55}>{n}</text>
       ))}
-      <text className="them" x="4.5" y="-2.45">Sân đối phương</text>
       <path className="split" d="M3 0V9M6 0V9" />
       <path className="chalk" d="M0-3V9H9V-3M0 3H9" />
       {drawn > 0 &&
