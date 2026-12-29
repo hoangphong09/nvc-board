@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { byRank, imageUrl, plain, POSITION_NAME, RARITIES, type Card, type Position, type Rarity } from "@/lib/card";
+import { byRank, imageUrl, POSITION_NAME, RARITIES, type Card, type Position, type Rarity } from "@/lib/card";
+import PositionHelp from "./PositionHelp";
+import SortMenu, { type SortOption } from "./SortMenu";
 
 // Đứng từ lưới nhìn xuống: ba ô hàng trước, hai ô hàng sau.
 const COURT: Position[] = ["WS", "MB", "OP", "Li", "S"];
@@ -15,24 +17,23 @@ const SORTS: Record<Sort, (a: Card, b: Card) => number> = {
   number: (a, b) => Number(a.number || Infinity) - Number(b.number || Infinity) || byRank(a, b),
 };
 
+const SORT_OPTIONS: SortOption<Sort>[] = [
+  { value: "rank", label: "Hạng thẻ", hint: "UR trước" },
+  { value: "rating", label: "Chỉ số", hint: "Cao trước" },
+  { value: "name", label: "Tên", hint: "A đến Z" },
+  { value: "number", label: "Số áo", hint: "Nhỏ trước" },
+];
+
 export const cardLabel = (c: Card) =>
   `${c.name}${c.variant ? ` (${c.variant})` : ""}, ${POSITION_NAME[c.position]}, hạng ${c.rarity}, chỉ số ${c.rating}`;
 
 export default function Board({ cards }: { cards: Card[] }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [rarities, setRarities] = useState<Rarity[]>([]);
-  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("rank");
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const inOther = useMemo(() => {
-    const q = plain(query.trim());
-    return cards.filter(
-      (c) =>
-        (!rarities.length || rarities.includes(c.rarity)) &&
-        (!q || plain(`${c.name} ${c.variant}`).includes(q) || c.number === q),
-    );
-  }, [cards, rarities, query]);
+  const inOther = useMemo(() => cards.filter((c) => !rarities.length || rarities.includes(c.rarity)), [cards, rarities]);
   const shown = useMemo(
     () => inOther.filter((c) => !position || c.position === position).sort(SORTS[sort]),
     [inOther, position, sort],
@@ -49,11 +50,10 @@ export default function Board({ cards }: { cards: Card[] }) {
     history.replaceState(null, "", id ? `?the=${encodeURIComponent(id)}` : location.pathname);
   }, []);
 
-  const filtered = Boolean(position || rarities.length || query.trim());
+  const filtered = Boolean(position || rarities.length);
   const clear = () => {
     setPosition(null);
     setRarities([]);
-    setQuery("");
   };
 
   const groups: [Rarity | null, Card[]][] =
@@ -78,17 +78,20 @@ export default function Board({ cards }: { cards: Card[] }) {
             const here = inOther.filter((c) => c.position === p).sort(SORTS.rating);
             const on = position === p;
             return (
-              <button key={p} className={`zone zone-${p}`} aria-pressed={on} onClick={() => setPosition(on ? null : p)}>
-                <span className="zone-text">
-                  <strong>{POSITION_NAME[p]}</strong>
-                  <span>{p}</span>
-                </span>
-                <span className="fan" aria-hidden="true">
-                  {here.slice(0, 3).reverse().map((c) => (
-                    <img key={c.id} src={imageUrl(c.thumb)} alt="" width={480} height={660} />
-                  ))}
-                </span>
-              </button>
+              <div key={p} className={`zone zone-${p}`}>
+                <button className="pick" aria-pressed={on} onClick={() => setPosition(on ? null : p)}>
+                  <span className="zone-text">
+                    <strong>{POSITION_NAME[p]}</strong>
+                    <span>{p}</span>
+                  </span>
+                  <span className="fan" aria-hidden="true">
+                    {here.slice(0, 3).reverse().map((c) => (
+                      <img key={c.id} src={imageUrl(c.thumb)} alt="" width={480} height={660} />
+                    ))}
+                  </span>
+                </button>
+                <PositionHelp position={p} />
+              </div>
             );
           })}
         </section>
@@ -107,22 +110,6 @@ export default function Board({ cards }: { cards: Card[] }) {
               </button>
             ))}
           </div>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm tên hoặc số áo"
-            aria-label="Tìm tên hoặc số áo"
-          />
-          <label className="sort">
-            Xếp theo
-            <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="rank">Hạng thẻ</option>
-              <option value="rating">Chỉ số</option>
-              <option value="name">Tên</option>
-              <option value="number">Số áo</option>
-            </select>
-          </label>
           {/* Chỉ dành cho trình đọc màn hình */}
           <p className="sr-only" role="status">
             {filtered && `Thấy ${shown.length} thẻ`}
@@ -132,6 +119,7 @@ export default function Board({ cards }: { cards: Card[] }) {
               Bỏ lọc
             </button>
           )}
+          <SortMenu value={sort} options={SORT_OPTIONS} onChange={setSort} />
         </div>
 
         {groups.map(([rarity, list]) => (

@@ -11,6 +11,14 @@ export const POSITION_NAME: Record<Position, string> = {
   S: "Chuyền hai",
 };
 
+export const POSITION_HELP: Record<Position, string> = {
+  WS: "Tấn công chính ở biên trái, nhận nhiều bóng nhất đội. Ngoài đập bóng còn phải đỡ phát bóng và phòng thủ khi xuống hàng sau.",
+  MB: "Đứng giữa lưới, lo chắn bóng và đánh nhanh sát lưới. Khi xuống hàng sau thường được Libero vào thay.",
+  OP: "Đứng đối diện chuyền hai trong đội hình, thường đánh ở biên phải. Ghi điểm từ cả hàng trước lẫn hàng sau, và chắn chủ công đối phương.",
+  Li: "Chuyên đỡ bóng và phòng thủ ở hàng sau, mặc áo khác màu với đồng đội. Không được chắn bóng hay đập bóng cao hơn mép lưới.",
+  S: "Người chạm bóng thứ hai, tổ chức tấn công cho cả đội: chọn ai sẽ đánh rồi chuyền bóng đến đúng tầm.",
+};
+
 export type Card = {
   id: string;
   name: string;

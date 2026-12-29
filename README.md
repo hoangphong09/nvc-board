@@ -2,7 +2,7 @@
 
 Trang xem và quản lý thẻ cầu thủ bóng chuyền NVC.
 
-- `/`: xem thẻ, lọc theo vị trí trên sân, theo hạng (UR, SSR, SR, R), tìm theo tên hoặc số áo. Bấm vào thẻ để xem to; đường dẫn `/?the=<mã thẻ>` mở thẳng một thẻ.
+- `/`: xem thẻ, lọc theo vị trí trên sân, theo hạng (UR, SSR, SR, R), xếp theo hạng, chỉ số, tên hoặc số áo. Dấu ? ở mỗi ô vị trí giải thích vị trí đó. Bấm vào thẻ để xem to; đường dẫn `/?the=<mã thẻ>` mở thẳng một thẻ.
 - `/quan-ly`: đăng nhập bằng mật khẩu để thêm, sửa, xóa thẻ và đổi ảnh. Thẻ bị xóa nằm trong thùng rác, khôi phục được cho tới khi xóa hẳn.
 
 ## Dữ liệu nằm ở đâu

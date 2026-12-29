@@ -7,7 +7,7 @@ const display = Big_Shoulders({ subsets: ["latin", "vietnamese"], weight: ["700"
 
 export const metadata: Metadata = {
   title: "NVC Board, thẻ cầu thủ bóng chuyền",
-  description: "Bộ thẻ cầu thủ của đội bóng chuyền NVC. Lọc theo vị trí trên sân, hạng thẻ hoặc tìm theo tên.",
+  description: "Bộ thẻ cầu thủ của đội bóng chuyền NVC. Lọc theo vị trí trên sân và hạng thẻ.",
 };
 export const viewport: Viewport = { themeColor: "#0c3a33" };
 
