@@ -133,13 +133,18 @@ dialog::backdrop { background: #061c18e8; }
 
 /* Chiến thuật */
 .tactics { --ok: #6bf08f; --bad: #ff5b52; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(1.5rem, 3vw, 3rem); align-items: start; padding-top: 1rem; padding-bottom: 1.5rem; }
-.play { --w: min(54vw, (100dvh - 12rem) * 11 / 12.5, 46rem); width: max(24rem, var(--w)); }
+.play { --w: min(54vw, (100dvh - 16.4rem) * 11 / 12.5, 46rem); width: max(24rem, var(--w)); }
+.modes { display: flex; align-items: center; justify-content: space-between; padding-bottom: .6rem; }
+.modes > div { display: flex; gap: 1.5rem; }
+.modes > div button { font: 800 1.6rem/1 var(--display); height: 2.75rem; color: var(--mist); border-bottom: 3px solid #0000; }
+.modes > div button:hover { color: var(--chalk); } .modes > div button[aria-pressed=true] { color: var(--chalk); border-color: var(--SSR); }
 .rounds { display: flex; align-items: center; gap: .25rem; padding-bottom: .75rem; }
 .rounds > span { color: var(--mist); margin-right: .35rem; }
 .rounds button, .roles button { font: 800 1.2rem/1 var(--display); min-width: 2.6rem; height: 2.75rem; border: 2px solid #6f9b8c; border-radius: 4px; }
 .rounds button:hover, .roles button:hover { border-color: var(--chalk); }
 .rounds button[aria-pressed=true], .roles button[aria-pressed=true] { background: var(--chalk) !important; border-color: var(--chalk); color: var(--ink); }
-.wipe { margin-left: auto; display: grid; place-content: center; } .wipe[hidden] { visibility: hidden; }
+.wipe { width: 2.75rem; height: 2.75rem; border: 2px solid #6f9b8c; border-radius: 4px; display: grid; place-content: center; } .wipe[hidden] { visibility: hidden; }
+.wipe:hover { border-color: var(--chalk); }
 .wipe svg { transition: rotate .3s; } .wipe:hover svg { rotate: -60deg; }
 .pitch { position: relative; aspect-ratio: 11 / 12.5; container-type: inline-size; user-select: none; -webkit-user-select: none; }
 .lines { width: 100%; height: 100%; display: block; }
@@ -156,6 +161,14 @@ dialog::backdrop { background: #061c18e8; }
 .serve { pointer-events: auto; min-height: 2.75rem; padding: 0 clamp(.7rem, 3.4cqw, 1.5rem); border-radius: 4px; background: var(--SSR); color: var(--ink); font: 800 clamp(1.1rem, 4.6cqw, 1.5rem)/1 var(--display); white-space: nowrap; animation: serve .28s cubic-bezier(.2,.8,.3,1); }
 .serve:hover { background: #ffc566; }
 .next { background: var(--cream); } .next:hover { background: #fff; }
+.call[data-mode=defense] { align-content: start; padding-top: .6rem; }
+.call[data-mode=defense]:not(:has(button)) p { white-space: nowrap; }
+.rival { position: absolute; z-index: 4; display: grid; place-content: center; width: 11.5cqw; height: 11.5cqw; translate: -50% -50%; border-radius: 50%; background: var(--ink); border: 2px solid var(--mist); color: var(--mist); font: 800 clamp(1rem, 4cqw, 1.6rem)/1 var(--display); }
+button.rival:disabled { cursor: default; opacity: 1; }
+button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: var(--ink); } button.rival:enabled:hover { background: #ffc566; }
+.rival[data-chosen] { background: var(--SSR); border-color: var(--SSR); color: var(--ink); opacity: 1; }
+.shot { stroke: var(--bad); stroke-width: .09; stroke-linecap: round; opacity: .85; }
+.story { text-wrap: balance; font-size: 1.1rem; line-height: 1.35; min-height: 2.75rem; display: grid; align-content: center; max-width: 44rem; } .story:empty { display: none; }
 .spot { position: absolute; z-index: 1; width: 12.8cqw; height: 12.8cqw; translate: -50% -50%; touch-action: none; }
 .spot[data-fit] { z-index: 2; cursor: grab; }
 .spot:focus-visible { outline: none; } .spot:focus-visible .disc { outline: 3px solid var(--SSR); outline-offset: 4px; }
@@ -174,13 +187,14 @@ dialog::backdrop { background: #061c18e8; }
 .tag { position: absolute; top: calc(100% - .55rem); left: 50%; translate: -50%; padding: .1rem .5rem; border-radius: 3px; background: var(--ink); white-space: nowrap; font-size: clamp(.72rem, 2.5cqw, .95rem); line-height: 1.4; }
 .spot[data-up] .mark { top: auto; bottom: -.4cqw; }
 .spot[data-up] .tag { top: auto; bottom: calc(100% - .55rem); }
+.spot[data-low] .tag { top: calc(100% + .75rem); }
 .tag b { color: var(--edge); font-weight: 600; }
 .ball, .shade { position: absolute; z-index: 3; width: 4.4cqw; height: 4.4cqw; pointer-events: none; }
 .shade { z-index: 2; translate: -50% -50%; height: 1.6cqw; width: 3.6cqw; border-radius: 50%; background: #04120f; }
-.bench { transition: opacity .2s; } .bench[inert] { opacity: .45; }
+.bench-in { transition: opacity .2s; } .bench-in[inert] { opacity: .45; }
 .bench h2 { font-size: 2rem; line-height: 2.75rem; }
 .roles { display: flex; flex-wrap: wrap; gap: .35rem; padding: .75rem 0; } .roles button { padding: 0 .8rem; }
-.bench ul { list-style: none; padding: .6rem .4rem .6rem .2rem; margin: 0 -.2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .8rem; max-height: calc(100dvh - 15rem); min-height: 20rem; overflow-y: auto; }
+.bench ul { list-style: none; padding: .6rem .4rem .6rem .2rem; margin: 0 -.2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .8rem; max-height: calc(100dvh - 16.6rem); min-height: 20rem; overflow-y: auto; }
 .bench ul::-webkit-scrollbar { width: 4px; } .bench ul::-webkit-scrollbar-thumb { background: #6f9b8c99; border-radius: 4px; } .bench ul::-webkit-scrollbar-thumb:hover { background: #a9c9bd; }
 @supports not selector(::-webkit-scrollbar) { .bench ul { scrollbar-width: thin; scrollbar-color: #6f9b8c99 #0000; } }
 .bench li b, .bench li i { display: none; }
@@ -266,19 +280,25 @@ form input, form select { width: 100%; }
   .net:has(+ .tactics) { height: 0; border-bottom: 0; border-top-width: 2px; }
   .tactics { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; max-width: none; height: calc(100dvh - 3.25rem - 2px); min-height: 31rem; }
   .play { flex: 1; width: 100%; min-height: 0; display: flex; flex-direction: column; }
-  .rounds { padding: .5rem var(--side); gap: 0; }
+  .modes { padding: .3rem var(--side) .1rem; } .modes > div button { font-size: 1.35rem; height: 2.5rem; }
+  .rounds { padding: .35rem var(--side) .5rem; gap: 0; }
   .rounds > span { margin-right: .7rem; }
-  .rounds button:not(.wipe) { flex: 0 1 3.2rem; min-width: 0; height: 2.6rem; margin-right: -2px; border-radius: 0; }
+  .rounds button { flex: 1; min-width: 0; height: 2.5rem; margin-right: -2px; border-radius: 0; }
   .rounds button:nth-of-type(1) { border-radius: 4px 0 0 4px; } .rounds button:nth-of-type(6) { border-radius: 0 4px 4px 0; }
-  .rounds .wipe { height: 2.6rem; flex: none; margin-left: auto; } .rounds button:nth-of-type(6) { margin-right: .75rem; }
+  .wipe { width: 2.5rem; height: 2.5rem; }
   .stage { flex: 1; min-height: 0; container-type: size; display: grid; justify-content: center; align-content: start; overflow: hidden; }
   .pitch { width: min(113cqw, 100cqh * 11 / 12.5); }
-  .call { gap: .4rem; line-height: 1.3; } .call p { font-size: clamp(.8rem, 3.6cqw, 1.15rem); } .call[data-phase=done] p { position: absolute; opacity: 0; }
+  .call[data-mode=defense] { padding-top: .25rem; } .call { gap: .4rem; line-height: 1.3; } .call p { font-size: clamp(.8rem, 3.6cqw, 1.15rem); } .call[data-phase=done][data-mode=attack] p { position: absolute; opacity: 0; }
   .serve { font-size: clamp(1.15rem, 4.4cqw, 1.6rem); padding: 0 .9rem; }
   .spot { width: 14.5cqw; height: 14.5cqw; } .disc img { width: 12.6cqw; } .mark { width: 1.15rem; height: 1.15rem; font-size: .72rem; }
   .tag { font-size: clamp(.68rem, 2.7cqw, 1rem); padding: .05rem .25rem; }
   .bench { flex: none; min-width: 0; background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
-  .bench[inert] { opacity: 1; } .bench[inert] > * { opacity: .4; }
+  .bench { position: relative; }
+  .bench-in[inert] { opacity: .4; }
+  /* Lúc đang chạy không chọn người được, nên lời giải thích dùng luôn chỗ này. */
+  .bench:has(.story:not(:empty)) .bench-in[inert] { opacity: 0; }
+  .story { position: absolute; inset: 0; z-index: 1; place-content: center; text-align: center; text-wrap: balance; padding: 1rem 1.5rem; font-size: 1.1rem; max-width: none; }
+  .bench:not([data-running]) .story { display: none; }
   .bench h2 { display: none; }
   .roles { flex-wrap: nowrap; gap: 0; padding: 0 calc(var(--side) - .5rem); justify-content: space-between; max-width: 32rem; }
   .roles button { border: 0; border-radius: 0; padding: 0 .5rem; min-width: 2.75rem; font-size: 1.15rem; color: var(--mist); }
@@ -287,9 +307,9 @@ form input, form select { width: 100%; }
   .bench ul::-webkit-scrollbar { display: none; }
   .bench li { flex: 0 0 4.6rem; }
   .bench li button { touch-action: pan-x; border-radius: 6px; }
-  .bench li img { height: 4.5rem; object-fit: cover; object-position: 50% 13%; border-radius: 6px; }
+  .bench li img { height: 4.2rem; object-fit: cover; object-position: 50% 13%; border-radius: 6px; }
   .bench li b { display: block; position: relative; border-top: 3px solid var(--tint); padding-top: .15rem; font-size: .78rem; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bench li i { display: block; position: absolute; top: 3.15rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 800 .85rem/1.35rem var(--display); }
+  .bench li i { display: block; position: absolute; top: 2.85rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 800 .85rem/1.35rem var(--display); }
   .bench li button > span { inset: 1.5rem 0 auto; font-size: .72rem; padding: .05rem .35rem; }
 }
 @media (max-width: 370px) { .top { gap: .75rem; } .top h1 { font-size: 1.35rem; } .top nav { gap: .8rem; } .top nav a { font-size: .85rem; } }
