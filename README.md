@@ -1,0 +1,32 @@
+# NVC Board
+
+Trang xem và quản lý thẻ cầu thủ bóng chuyền NVC.
+
+- `/`: xem thẻ, lọc theo vị trí trên sân, theo hạng (UR, SSR, SR, R), tìm theo tên hoặc số áo. Bấm vào thẻ để xem to; đường dẫn `/?the=<mã thẻ>` mở thẳng một thẻ.
+- `/quan-ly`: đăng nhập bằng mật khẩu để thêm, sửa, xóa thẻ và đổi ảnh. Thẻ bị xóa nằm trong thùng rác, khôi phục được cho tới khi xóa hẳn.
+
+## Dữ liệu nằm ở đâu
+
+Trên Vercel, danh sách thẻ (`data/cards.json`) và ảnh (`anh/*`) nằm trong một kho Vercel Blob loại private. Khi chạy trên máy, chúng nằm trong thư mục `.data/`.
+
+Thư mục `seed/` là bộ 27 thẻ ban đầu. `scripts/seed.mjs` chạy trước mỗi lần build và chỉ nạp bộ này khi kho còn trống. Sửa thẻ thì sửa ở `/quan-ly`, không sửa trong `seed/`.
+
+## Chạy trên máy
+
+```bash
+npm install
+cp .env.example .env.local   # rồi điền ADMIN_PASSWORD, ít nhất 10 ký tự
+npm run dev
+```
+
+## API
+
+| Lệnh | Đường dẫn | Việc |
+| --- | --- | --- |
+| GET | `/api/cards` | Danh sách thẻ đang dùng (công khai) |
+| POST | `/api/cards` | Thêm thẻ |
+| PATCH | `/api/cards/:id` | Sửa thẻ, đổi ảnh |
+| DELETE | `/api/cards/:id` | Chuyển vào thùng rác; `?vinhvien=1` để xóa hẳn |
+| PUT | `/api/cards/:id` | Khôi phục từ thùng rác |
+
+Mọi lệnh ghi đều cần đăng nhập. Biến môi trường: `ADMIN_PASSWORD`, và `BLOB_STORE_ID` hoặc `BLOB_READ_WRITE_TOKEN` (Vercel tự điền khi nối kho).
