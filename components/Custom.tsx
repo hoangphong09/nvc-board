@@ -301,7 +301,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     : !men.length ? "Kéo cầu\u00a0thủ vào bất\u00a0kỳ chỗ nào trên sân."
     : !drawn ? "Kéo mũi tên để vẽ đường\u00a0chạy cho từng\u00a0người."
     : defending ? "Chọn người đập, rồi bấm Bắt đầu."
-    : "Bấm Bắt đầu để xem cả đội chạy.";
+    : `Người đập: ${hitter?.name}. Bấm Bắt\u00a0đầu để xem cả đội chạy.`;
   const action =
     editing && pickedMan ? (
       <>
@@ -376,7 +376,6 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
                     onKeyDown={(e) => nudge(e, ([dx, dy]) => move(m.id, [m.at[0] + dx, m.at[1] + dy]))}
                   >
                     <span className="disc"><Face card={card} /></span>
-                    {hits && <Hits />}
                     <span className="tag" style={{ translate: `${-50 + 28 * Math.min(1, Math.max(0, 2 - at[0])) - 28 * Math.min(1, Math.max(0, at[0] - 7))}%` }}><b>{card.position}</b> {shortName(card)}</span>
                   </button>
                 );
@@ -428,11 +427,3 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     </>
   );
 }
-
-/** Dấu quả bóng trên người sẽ đập. */
-const Hits = () => (
-  <svg className="hits" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="11" fill="#ffd23f" stroke="#0a2621" strokeWidth="2" />
-    <path d="M12 12C9 8 9 4 11 1M12 12c5-1 8 1 10 4M12 12c-2 5-5 7-9 6" fill="none" stroke="#1c5fae" strokeWidth="2.5" />
-  </svg>
-);

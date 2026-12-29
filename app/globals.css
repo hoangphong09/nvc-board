@@ -133,9 +133,9 @@ dialog::backdrop { background: #061c18e8; }
 
 /* Chiến thuật */
 .tactics { --ok: #6bf08f; --bad: #ff5b52; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 clamp(1.5rem, 3vw, 3rem); align-items: start; padding-top: 1rem; padding-bottom: 1.5rem; }
-.play { --w: min(54vw, (100dvh - 16.4rem) * 11 / 12.5, 46rem); width: max(24rem, var(--w)); }
+.play { --w: min(54vw, (100dvh - 16.4rem) * 11 / 12.5, 46rem); width: max(24rem, var(--w), min(35rem, 48vw)); } .stage { display: grid; justify-content: center; } .pitch { width: max(24rem, var(--w)); }
 .modes { display: flex; align-items: center; justify-content: space-between; padding-bottom: .6rem; }
-.modes > div { display: flex; gap: 1.5rem; }
+.modes > div { display: flex; gap: clamp(1.25rem, 2.8vw, 2.25rem); }
 .modes > div button { font: 800 1.6rem/1 var(--display); height: 2.75rem; color: var(--mist); border-bottom: 3px solid #0000; }
 .modes > div button:hover { color: var(--chalk); } .modes > div button[aria-pressed=true] { color: var(--chalk); border-color: var(--SSR); }
 .rounds { display: flex; align-items: center; gap: .25rem; padding-bottom: .75rem; }
@@ -143,7 +143,7 @@ dialog::backdrop { background: #061c18e8; }
 .rounds button, .roles button { font: 800 1.2rem/1 var(--display); min-width: 2.6rem; height: 2.75rem; border: 2px solid #6f9b8c; border-radius: 4px; }
 .rounds button:hover, .roles button:hover { border-color: var(--chalk); }
 .rounds button[aria-pressed=true], .roles button[aria-pressed=true] { background: var(--chalk) !important; border-color: var(--chalk); color: var(--ink); }
-.wipe { width: 2.75rem; height: 2.75rem; border: 2px solid #6f9b8c; border-radius: 4px; display: grid; place-content: center; } .wipe[hidden] { visibility: hidden; }
+.wipe { flex: none; width: 2.75rem; height: 2.75rem; border: 2px solid #6f9b8c; border-radius: 4px; display: grid; place-content: center; } .wipe[hidden] { visibility: hidden; }
 .wipe:hover { border-color: var(--chalk); }
 .wipe svg { transition: rotate .3s; } .wipe:hover svg { rotate: -60deg; }
 .pitch { position: relative; aspect-ratio: 11 / 12.5; container-type: inline-size; user-select: none; -webkit-user-select: none; }
@@ -194,7 +194,7 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .sides > div { display: flex; margin-right: auto; }
 .sides > div button { padding: 0 .8rem; } .sides > div button + button { margin-left: -2px; border-radius: 0 4px 4px 0; } .sides > div button:first-child { border-radius: 4px 0 0 4px; }
 .sides button, .modes button { white-space: nowrap; } .sides > button { padding: 0 .9rem; } .sides .again { margin-right: auto; }
-.pitch[data-free] .call { inset-inline: 2%; } .pitch[data-free] .call .serve { padding-inline: clamp(.5rem, 3cqw, 1.2rem); }
+.pitch[data-free] .call { inset-inline: 13%; } .pitch[data-free] .call .serve { padding-inline: clamp(.5rem, 3cqw, 1.2rem); }
 .sides .start { background: var(--SSR); border-color: var(--SSR); color: var(--ink); } .sides .start:enabled:hover { background: #ffc566; border-color: #ffc566; }
 [data-fit=free] { --edge: var(--cream); }
 .knob { position: absolute; z-index: 3; width: 5.6cqw; height: 5.6cqw; min-width: 1.4rem; min-height: 1.4rem; translate: -50% -50%; display: grid; place-content: center; border-radius: 50%; background: var(--SSR); border: 2px solid var(--ink); cursor: crosshair; touch-action: none; }
@@ -203,7 +203,6 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .knob:hover { background: #ffc566; } .knob:focus-visible { outline: 3px solid var(--chalk); }
 .pitch[data-free] button.rival:enabled:not([data-chosen]) { background: var(--ink); border-color: var(--SSR); color: var(--SSR); }
 .shot[data-ours] { stroke: #ffd23f; }
-.hits { position: absolute; top: -.3cqw; left: -.3cqw; width: 1.4rem; height: 1.4rem; }
 .ball, .shade { position: absolute; z-index: 3; width: 4.4cqw; height: 4.4cqw; pointer-events: none; }
 .shade { z-index: 2; translate: -50% -50%; height: 1.6cqw; width: 3.6cqw; border-radius: 50%; background: #04120f; }
 .bench-in { transition: opacity .2s; } .bench-in[inert] { opacity: .45; }
@@ -302,7 +301,7 @@ form input, form select { width: 100%; }
   .rounds button:nth-of-type(1) { border-radius: 4px 0 0 4px; } .rounds button:nth-of-type(6) { border-radius: 0 4px 4px 0; }
   .wipe { width: 2.5rem; height: 2.5rem; }
   .sides { gap: .5rem; } .sides > div { flex: 1; }
-  .rounds.sides button { margin-right: 0; font-size: 1.15rem; } .rounds.sides > button:last-child { flex: none; } .rounds.sides > .again { margin-right: 0; } .rounds.sides > button { border-radius: 4px; min-width: 5.4rem; }
+  .rounds.sides button { margin-right: 0; font-size: 1.15rem; } .pitch[data-free] .call { inset-inline: 2%; } .modes > div { gap: 1.5rem; } .rounds.sides > button:last-child { flex: none; } .rounds.sides > .again { margin-right: 0; } .rounds.sides > button { border-radius: 4px; min-width: 5.4rem; }
   .stage { flex: 1; min-height: 0; container-type: size; display: grid; justify-content: center; align-content: start; overflow: hidden; }
   .pitch { width: min(113cqw, 100cqh * 11 / 12.5); }
   .call[data-mode=defense] { padding-top: .25rem; } .call { gap: .4rem; line-height: 1.3; } .call p { font-size: clamp(.8rem, 3.6cqw, 1.15rem); } .call[data-phase=done][data-mode=attack] p { position: absolute; opacity: 0; }
@@ -329,5 +328,5 @@ form input, form select { width: 100%; }
   .bench li i { display: block; position: absolute; top: 2.85rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 800 .85rem/1.35rem var(--display); }
   .bench li button > span { inset: 1.5rem 0 auto; font-size: .72rem; padding: .05rem .35rem; }
 }
-@media (max-width: 370px) { .top { gap: .75rem; } .top h1 { font-size: 1.35rem; } .top nav { gap: .8rem; } .top nav a { font-size: .85rem; } .modes > div { gap: 1rem; } .modes > div button { font-size: 1.2rem; } .rounds.sides > div button { padding: 0 .3rem; font-size: 1.05rem; } .pitch[data-free] .serve { font-size: 1rem; } }
+@media (max-width: 370px) { .top { gap: .75rem; } .top h1 { font-size: 1.35rem; } .top nav { gap: .8rem; } .top nav a { font-size: .85rem; } .modes > div { gap: .85rem; } .modes > div button { font-size: 1.1rem; } .rounds.sides > div button { padding: 0 .3rem; font-size: 1.05rem; } .pitch[data-free] .serve { font-size: 1rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
