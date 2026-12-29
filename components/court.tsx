@@ -62,18 +62,20 @@ type BenchProps = {
   cards: Card[];
   running: boolean;
   story: string;
+  action?: ReactNode;
   picked?: string;
   onCourt: (c: Card) => boolean;
   onGrab: (e: ReactPointerEvent<HTMLElement>, c: Card) => void;
   onPress: (c: Card, byKey: boolean) => void;
 };
-export function Bench({ cards, running, story, picked, onCourt, onGrab, onPress }: BenchProps) {
+export function Bench({ cards, running, story, action, picked, onCourt, onGrab, onPress }: BenchProps) {
   const [role, setRole] = useState<Position | null>(null);
   return (
     <section className="bench" aria-label="Danh sách cầu thủ" data-running={running || undefined}>
       <h2 hidden={Boolean(story)}>Cầu thủ</h2>
       <p className="story" role="status">{story}</p>
       <div className="bench-in" inert={running}>
+        <div className="bar">
         <div className="roles" role="group" aria-label="Lọc theo vị trí">
           <button aria-pressed={!role} onClick={() => setRole(null)}>Tất cả</button>
           {POSITIONS.map((p) => (
@@ -81,6 +83,8 @@ export function Bench({ cards, running, story, picked, onCourt, onGrab, onPress 
               {p}
             </button>
           ))}
+        </div>
+        {action && <div className="acts">{action}</div>}
         </div>
         <ul>
           {cards.filter((c) => !role || c.position === role).map((c) => {
