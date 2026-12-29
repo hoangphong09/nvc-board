@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from "@vercel/blob";
 import type { Card } from "./card";
 
 /*
@@ -18,23 +18,35 @@ const onVercel = () => Boolean(process.env.VERCEL);
 
 export class StoreError extends Error {}
 
-type Snapshot = { cards: Card[]; etag?: string };
-
 async function seedCards(): Promise<Card[]> {
   return JSON.parse(await readFile(path.join(SEED, "cards.json"), "utf8"));
 }
 
-async function load(): Promise<Snapshot> {
+/**
+ * ETag phải lấy bằng head(): bản nén mà get() trả về có thể mang ETag yếu (W/...), kho không chấp nhận.
+ * Lấy trước khi đọc nội dung, nên nếu có ai ghi xen vào giữa thì lần ghi sau sẽ bị từ chối và làm lại.
+ */
+async function currentEtag() {
+  if (!hasBlob()) return undefined;
+  try {
+    return (await head(MANIFEST)).etag;
+  } catch (e) {
+    if (e instanceof BlobNotFoundError) return undefined;
+    throw e;
+  }
+}
+
+async function load(): Promise<Card[]> {
   if (hasBlob()) {
     const res = await get(MANIFEST, { access: "private", useCache: false });
-    if (res?.statusCode !== 200) return { cards: await seedCards() };
-    return { cards: await new Response(res.stream).json(), etag: res.blob.etag };
+    if (res?.statusCode !== 200) return seedCards();
+    return new Response(res.stream).json();
   }
   try {
-    return { cards: JSON.parse(await readFile(path.join(LOCAL, MANIFEST), "utf8")) };
+    return JSON.parse(await readFile(path.join(LOCAL, MANIFEST), "utf8"));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    return { cards: await seedCards() };
+    return seedCards();
   }
 }
 
@@ -58,24 +70,26 @@ function assertWritable() {
   if (!hasBlob() && onVercel()) throw new StoreError("Dự án chưa nối kho Vercel Blob nên chưa lưu được.");
 }
 
-export async function readCards() {
-  return (await load()).cards;
-}
+export const readCards = load;
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Đọc, sửa, ghi. Nếu nơi khác vừa ghi trước thì đọc lại và làm lại. */
-export function updateCards<T>(change: (cards: Card[]) => T): Promise<T> {
+/** Đọc, sửa, ghi. Nếu nơi khác vừa ghi trước thì đọc lại và làm lại. Lỗi thì dọn các ảnh vừa tải lên. */
+export function updateCards<T>(change: (cards: Card[]) => T, uploaded: string[] = []): Promise<T> {
   assertWritable();
   const run = async () => {
     for (let attempt = 0; ; attempt++) {
-      const { cards, etag } = await load();
+      const etag = await currentEtag();
+      const cards = await load();
       const result = change(cards);
       try {
         await save(cards, etag);
         return result;
       } catch (e) {
-        if (!(e instanceof BlobPreconditionFailedError) || attempt >= 3) throw e;
+        if (!(e instanceof BlobPreconditionFailedError) || attempt >= 3) {
+          if (uploaded.length) await removeImages(uploaded);
+          throw e;
+        }
       }
     }
   };

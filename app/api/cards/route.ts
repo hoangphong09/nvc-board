@@ -27,7 +27,7 @@ export async function POST(req: Request) {
       const next: Card = { id, ...parsed.fields, image: imageKey, thumb: thumbKey };
       cards.push(next);
       return next;
-    });
+    }, [imageKey, thumbKey]);
     revalidatePath("/");
     return NextResponse.json(card, { status: 201 });
   });

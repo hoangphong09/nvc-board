@@ -29,7 +29,7 @@ export async function PATCH(req: Request, { params }: Context) {
       const old = [card.image, card.thumb];
       Object.assign(card, parsed.fields, keys ? { image: keys[0], thumb: keys[1] } : {});
       return { card, old };
-    });
+    }, keys ?? []);
     if (!result) {
       if (keys) await removeImages(keys);
       return missing();
