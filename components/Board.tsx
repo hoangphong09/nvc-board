@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { byRank, imageUrl, POSITION_NAME, RARITIES, type Card, type Position, type Rarity } from "@/lib/card";
+import Header from "./Header";
 import PositionHelp from "./PositionHelp";
 import SortMenu, { type SortOption } from "./SortMenu";
 
@@ -66,11 +66,7 @@ export default function Board({ cards }: { cards: Card[] }) {
 
   return (
     <>
-      <header className="top">
-        <h1>NVC Board</h1>
-        <Link href="/quan-ly">Quản lý thẻ</Link>
-      </header>
-      <div className="net" aria-hidden="true" />
+      <Header here="/" />
 
       <main>
         <section className="court" aria-label="Lọc theo vị trí trên sân">

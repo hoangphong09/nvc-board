@@ -29,6 +29,7 @@ export async function POST(req: Request) {
       return next;
     }, [imageKey, thumbKey]);
     revalidatePath("/");
+    revalidatePath("/chien-thuat");
     return NextResponse.json(card, { status: 201 });
   });
 }
