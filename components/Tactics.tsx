@@ -3,16 +3,22 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { imageUrl, POSITION_NAME, POSITIONS, type Card, type Position } from "@/lib/card";
 import {
-  base, between, frameAt, home, ROTATIONS, SLOT_ROLE, SLOTS, T, trail, ZONES,
-  type Ball, type Frame, type Slot, type Spots, type XY,
+  base, between, frameAt, moves, ROTATIONS, SLOT_ROLE, SLOTS, T, trail, ZONES,
+  type Ball, type Frame, type Move, type Slot, type XY,
 } from "@/lib/tactics";
+import { ATTACKS, D, defenseAt, defenseMoves, explain, ready, RIVALS, rivalsAt, type Attack } from "@/lib/defense";
 import Header from "./Header";
 
 type Lineup = Partial<Record<Slot, string>>;
 type Pick = { card: string } | { slot: Slot } | null;
+type Mode = "attack" | "defense";
 type Phase = "setup" | "ready" | "go" | "done";
 type Drag = { card: Card; from: Slot | null; x: number; y: number; over: Slot | null; inside: boolean };
 
+const MODES: { value: Mode; label: string; tab: string }[] = [
+  { value: "attack", label: "Tấn công", tab: "" },
+  { value: "defense", label: "Phòng thủ", tab: "phong-thu" },
+];
 const SAVED = "nvc-doi-hinh";
 // Khung nhìn: 1 m lề hai bên, 3 m sân đối phương phía trên, nửa mét lề dưới.
 const VIEW = { left: -1, top: -3, width: 11, height: 12.5 };
@@ -30,6 +36,8 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const [lineup, setLineup] = useState<Lineup>({});
   const [pick, setPick] = useState<Pick>(null);
   const [role, setRole] = useState<Position | null>(null);
+  const [mode, setMode] = useState<Mode>("attack");
+  const [rival, setRival] = useState<Attack | null>(null);
   const [rotation, setRotation] = useState(0);
   const [phase, setPhase] = useState<Phase>("setup");
   const [time, setTime] = useState(0);
@@ -41,6 +49,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const court = useRef<HTMLDivElement>(null);
 
   const byId = (id?: string) => cards.find((c) => c.id === id);
+  const defending = mode === "defense";
   const running = phase === "ready" || phase === "go";
   const filled = SLOTS.some((s) => lineup[s]);
 
@@ -50,6 +59,10 @@ export default function Tactics({ cards }: { cards: Card[] }) {
       const old = JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Lineup;
       setLineup(Object.fromEntries(SLOTS.filter((s) => cards.some((c) => c.id === old[s])).map((s) => [s, old[s]])));
     } catch {}
+    if (new URLSearchParams(location.search).get("tab") === "phong-thu") {
+      setMode("defense");
+      setFrame({ spots: ready(0), ball: null });
+    }
     return () => cancelAnimationFrame(raf.current);
   }, [cards]);
   const change = (next: Lineup) => {
@@ -73,9 +86,11 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     raf.current = requestAnimationFrame(tick);
   };
 
-  const goTo = (r: number) => {
-    const [from, to] = [frame.spots, base(r)];
+  const goTo = (r: number, m = mode) => {
+    const [from, to] = [frame.spots, m === "defense" ? ready(r) : base(r)];
     setRotation(r);
+    setMode(m);
+    setRival(null);
     setPhase("setup");
     setTime(0);
     setSaid("");
@@ -91,19 +106,32 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     setSaid("Đã xóa đội hình.");
   };
 
-  const serve = () => {
+  const openTab = (m: (typeof MODES)[number]) => {
+    if (m.value === mode) return;
+    setPick(null);
+    goTo(rotation, m.value);
+    history.replaceState(null, "", m.tab ? `?tab=${m.tab}` : location.pathname);
+  };
+
+  const play = (seconds: number, goAt: number, at: (t: number) => Frame) => {
     setPick(null);
     setSaid("");
+    setWiped(null);
     setPhase("ready");
     animate(
-      T.end,
+      seconds,
       (t) => {
         setTime(t);
-        setFrame(frameAt(rotation, t));
-        if (t >= T.serve) setPhase("go");
+        setFrame(at(t));
+        if (t >= goAt) setPhase("go");
       },
       () => setPhase("done"),
     );
+  };
+  const serve = () => play(T.end, T.serve, (t) => frameAt(rotation, t));
+  const defend = (a: Attack) => {
+    setRival(a);
+    play(D.end, D.set, (t) => defenseAt(rotation, a, t));
   };
 
   const put = (card: Card, slot: Slot) => {
@@ -206,19 +234,50 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const rot = ROTATIONS[rotation];
   const pickedSlot = pick && "slot" in pick ? pick.slot : null;
   const pickedCard = pick && "card" in pick ? byId(pick.card) : undefined;
+  const live = phase === "go" || phase === "done";
+  const story = defending && rival && phase !== "setup" ? explain(rotation, rival, time) : "";
   const caption =
-    phase === "ready" ? rot.ready
-    : phase === "go" || phase === "done" ? rot.go
+    defending && running ? ""
+    : phase === "ready" ? rot.ready
+    : live && !defending ? rot.go
     : pickedCard ? `Chọn một ô trên sân cho ${pickedCard.name}.`
     : pickedSlot && lineup[pickedSlot] ? `Chọn ô khác để đổi chỗ ${byId(lineup[pickedSlot])!.name}, hoặc chọn người thay.`
     : pickedSlot ? `Chọn cầu thủ cho ô ${POSITION_NAME[SLOT_ROLE[pickedSlot]].toLowerCase()}.`
-    : said || (filled ? "Bấm Giao bóng để xem cả đội di chuyển." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.");
+    : defending && phase === "done" && !said ? "Bấm người khác để xem tiếp."
+    : said && !(defending && filled) ? said
+    : defending ? (filled ? "Bấm một người để xem họ tấn công." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.")
+    : (filled ? "Bấm Giao bóng để xem cả đội di chuyển." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.");
+
+  // Nút trong nửa sân đối phương. Ở tab Phòng thủ, khi không có nút nào thì hiện ba người đập để bấm chọn.
+  const action =
+    phase === "done" && !defending && !pick ? (
+      <>
+        <button className="serve" onClick={serve}>Giao bóng lại</button>
+        <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}>Sang vòng {((rotation + 1) % 6) + 1}</button>
+      </>
+    ) : running ? null
+    : pickedSlot && lineup[pickedSlot] ? <button className="serve next" onClick={() => takeOut(pickedSlot)}>Đưa ra khỏi sân</button>
+    : filled ? !defending && <button className="serve" onClick={serve}>Giao bóng</button>
+    : wiped && <button className="serve next" onClick={() => { change(wiped); setSaid(""); }}>Hoàn tác</button>;
+  const paths = !live ? null : defending ? rival && defenseMoves(rotation, rival) : moves(rotation);
 
   return (
     <>
       <Header here="/chien-thuat" />
-      <main className="tactics" data-live={phase !== "setup" || undefined}>
+      <main className="tactics">
         <section className="play" aria-label="Sân bóng">
+          <div className="modes">
+            <div role="group" aria-label="Tình huống">
+              {MODES.map((m) => (
+                <button key={m.value} aria-pressed={m.value === mode} disabled={running} onClick={() => openTab(m)}>{m.label}</button>
+              ))}
+            </div>
+            <button className="wipe" hidden={!filled} disabled={running} onClick={wipe} aria-label="Xóa đội hình, xếp lại từ đầu" title="Xếp lại từ đầu">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3.5 4.5v5h5M4 9.5A8.5 8.5 0 1 1 3.6 14" />
+              </svg>
+            </button>
+          </div>
           <div className="rounds" role="group" aria-label="Vòng xoay">
             <span>Vòng</span>
             {ROTATIONS.map((_, r) => (
@@ -226,29 +285,17 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                 {r + 1}
               </button>
             ))}
-            <button className="wipe" hidden={!filled} disabled={running} onClick={wipe} aria-label="Xóa đội hình, xếp lại từ đầu" title="Xếp lại từ đầu">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3.5 4.5v5h5M4 9.5A8.5 8.5 0 1 1 3.6 14" />
-              </svg>
-            </button>
           </div>
 
           <div className="stage">
             <div className="pitch" ref={court} data-aim={Boolean(drag || pick) || undefined}>
-              <Lines rotation={rotation} drawn={phase === "go" || phase === "done" ? trail(time) : 0} />
+              <Lines paths={paths} drawn={defending ? Math.min(1, Math.max(0, (time - D.set) / 0.8)) : trail(time)} struck={time >= D.hit} />
               {/* Nửa sân đối phương để trống, nên lời nhắc và nút nằm ở đó. */}
-              <div className="call" data-phase={phase}>
+              <div className="call" data-phase={phase} data-mode={mode}>
                 <p role="status">{caption}</p>
-                {phase === "done" ? (
-                  <>
-                    <button className="serve" onClick={serve}>Giao bóng lại</button>
-                    <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}>Sang vòng {((rotation + 1) % 6) + 1}</button>
-                  </>
-                ) : running ? null
-                : pickedSlot && lineup[pickedSlot] ? <button className="serve next" onClick={() => takeOut(pickedSlot)}>Đưa ra khỏi sân</button>
-                : filled ? <button className="serve" onClick={serve}>Giao bóng</button>
-                : wiped && <button className="serve next" onClick={() => { change(wiped); setSaid(""); }}>Hoàn tác</button>}
+                {action}
               </div>
+              {defending && !action && <Rivals chosen={running ? rival : null} time={running ? time : 0} running={running} enabled={filled && !running && !pick} onHit={defend} />}
               {SLOTS.map((s) => {
                 const card = byId(lineup[s]);
                 const seen = drag?.over === s ? drag.card : card;
@@ -257,8 +304,8 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                 // Hai người đứng sát nhau thì đưa bảng tên lên trên cho khỏi che.
                 const [x, y] = rot.receive[s];
                 const crowded = SLOTS.some((o) => Math.abs(rot.receive[o][0] - x) < 1.9 && rot.receive[o][1] > y && rot.receive[o][1] - y < 1.5);
-                const tagUp = (phase === "ready" && crowded) || ((phase === "go" || phase === "done") && need === "MB");
-                const receiving = phase === "ready" && time > T.ready * 0.6 && ["WS", "Li"].includes(need);
+                const tagUp = !defending && ((phase === "ready" && crowded) || ((phase === "go" || phase === "done") && need === "MB"));
+                const receiving = !defending && phase === "ready" && time > T.ready * 0.6 && ["WS", "Li"].includes(need);
                 return (
                   <button
                     key={s}
@@ -269,6 +316,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                     data-lifted={drag?.from === s || undefined}
                     data-receiving={receiving || undefined}
                     data-up={tagUp || undefined}
+                    data-low={(defending && live && rival !== "middle" && need === "MB") || undefined}
                     aria-pressed={pickedSlot === s}
                     aria-label={`Vùng ${rot.zone[s]}, ô ${POSITION_NAME[need]}: ${card ? `${card.name}, ${fit === "ok" ? "đúng vị trí" : "trái vị trí"}` : "còn trống"}`}
                     aria-disabled={running}
@@ -286,8 +334,10 @@ export default function Tactics({ cards }: { cards: Card[] }) {
           </div>
         </section>
 
-        <section className="bench" aria-label="Danh sách cầu thủ" inert={running}>
-          <h2>Cầu thủ</h2>
+        <section className="bench" aria-label="Danh sách cầu thủ" data-running={running || undefined}>
+          <h2 hidden={Boolean(story)}>Cầu thủ</h2>
+          <p className="story" role="status">{story}</p>
+          <div className="bench-in" inert={running}>
           <div className="roles" role="group" aria-label="Lọc theo vị trí">
             <button aria-pressed={!role} onClick={() => setRole(null)}>Tất cả</button>
             {POSITIONS.map((p) => (
@@ -317,6 +367,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
               );
             })}
           </ul>
+          </div>
         </section>
       </main>
       {drag && (
@@ -347,10 +398,23 @@ function BallDot({ ball: { at, lift, seen } }: { ball: Ball }) {
   );
 }
 
+/** Đội bên kia lưới: chuyền hai và ba người đập. */
+function Rivals({ chosen, time, running, enabled, onHit }: { chosen: Attack | null; time: number; running: boolean; enabled: boolean; onHit: (a: Attack) => void }) {
+  const { hitters, setter } = rivalsAt(chosen, time);
+  return (
+    <>
+      {running && <span className="rival" style={place(setter)}>S</span>}
+      {ATTACKS.map((a) => (
+        <button key={a} className="rival" style={place(hitters[a])} disabled={!enabled} data-chosen={chosen === a || undefined} aria-label={`${RIVALS[a].label}: xem đập bóng`} onClick={() => onHit(a)}>
+          {RIVALS[a].role}
+        </button>
+      ))}
+    </>
+  );
+}
+
 /** Mặt sân, số vùng và đường chạy. */
-function Lines({ rotation, drawn }: { rotation: number; drawn: number }) {
-  const from = ROTATIONS[rotation].receive;
-  const to: Spots = home(rotation);
+function Lines({ paths, drawn, struck }: { paths: (Move & { hit?: [XY, XY] }) | null; drawn: number; struck: boolean }) {
   return (
     <svg className="lines" viewBox={`${VIEW.left} ${VIEW.top} ${VIEW.width} ${VIEW.height}`} aria-hidden="true">
       <rect x="0" y="-3" width="9" height="3" fill="#124d40" />
@@ -361,9 +425,9 @@ function Lines({ rotation, drawn }: { rotation: number; drawn: number }) {
       ))}
       <path className="split" d="M3 0V9M6 0V9" />
       <path className="chalk" d="M0-3V9H9V-3M0 3H9" />
-      {drawn > 0 &&
+      {paths && drawn > 0 &&
         SLOTS.map((s) => {
-          const [[x1, y1], [x2, y2]] = [from[s], to[s]];
+          const [[x1, y1], [x2, y2]] = [paths.from[s], paths.to[s]];
           const len = Math.hypot(x2 - x1, y2 - y1);
           if (len < 0.8) return null;
           const k = drawn;
@@ -375,6 +439,7 @@ function Lines({ rotation, drawn }: { rotation: number; drawn: number }) {
             </g>
           );
         })}
+      {paths?.hit && struck && <path className="shot" d={`M${paths.hit[0]}L${paths.hit[1]}`} />}
       <path className="mesh" d="M-.35 0H9.35" />
       <path className="post" d="M-.35-.3V.3M9.35-.3V.3" />
     </svg>

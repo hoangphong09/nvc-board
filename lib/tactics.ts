@@ -77,12 +77,13 @@ export const ROTATIONS: Rotation[] = [
   },
 ];
 
-const front = (r: Rotation, s: Slot) => [2, 3, 4].includes(r.zone[s]);
+/** Người này đang ở hàng trên hay hàng dưới. */
+export const front = (r: Rotation, s: Slot) => [2, 3, 4].includes(r.zone[s]);
 
 export const base = (r: number) => spots((s) => ZONES[ROTATIONS[r].zone[s]]);
 
 /** Vị trí sở trường: gần như giống nhau ở cả sáu vòng, chỉ khác ai đang ở hàng trên. */
-export const home = (r: number) =>
+export const switched = (r: number) =>
   spots((s) => {
     const up = front(ROTATIONS[r], s);
     switch (SLOT_ROLE[s]) {
@@ -94,7 +95,7 @@ export const home = (r: number) =>
     }
   });
 
-function spots(f: (s: Slot) => XY): Spots {
+export function spots(f: (s: Slot) => XY): Spots {
   return Object.fromEntries(SLOTS.map((s) => [s, f(s)])) as Spots;
 }
 
@@ -102,9 +103,9 @@ function spots(f: (s: Slot) => XY): Spots {
 export const T = { ready: 1.4, serve: 3.6, run: 4.1, pass: 4.9, set: 6, end: 7.1 } as const;
 const RUN = 2.1;
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (v: number) => (v < 0.5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2);
-const mix = (a: XY, b: XY, k: number): XY => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+export const ease = (v: number) => (v < 0.5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2);
+export const mix = (a: XY, b: XY, k: number): XY => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 export const between = (a: Spots, b: Spots, k: number) => spots((s) => mix(a[s], b[s], ease(clamp(k))));
 
 /** Người đỡ bóng chờ chạm bóng xong mới chạy, những người khác chạy ngay sau khi bóng rời tay. */
@@ -112,10 +113,11 @@ const start = (r: Rotation, s: Slot) => (s === r.passer ? T.pass : T.run);
 
 export type Ball = { at: XY; lift: number; seen: number };
 export type Frame = { spots: Spots; ball: Ball | null };
+export type Move = { from: Spots; to: Spots };
 
 export function frameAt(r: number, t: number): Frame {
   const rot = ROTATIONS[r];
-  const [from, to] = [base(r), home(r)];
+  const [from, to] = [base(r), switched(r)];
   const players = spots((s) =>
     t < T.serve
       ? mix(from[s], rot.receive[s], ease(clamp(t / T.ready)))
@@ -136,6 +138,8 @@ function ballAt(rot: Rotation, t: number): Ball | null {
   const k = clamp((t - T.pass) / (T.set - T.pass));
   return { at: mix(hands, setter, k), lift: Math.sin(Math.PI * k), seen: 1 };
 }
+
+export const moves = (r: number): Move => ({ from: ROTATIONS[r].receive, to: switched(r) });
 
 /** Độ dài đường chạy đã vẽ ra, từ 0 tới 1. */
 export const trail = (t: number) => clamp((t - T.serve) / 0.6);
