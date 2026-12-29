@@ -5,7 +5,7 @@ import { POSITION_NAME, type Card } from "@/lib/card";
 import { ATTACKS } from "@/lib/defense";
 import { ease, mix, ZONES, type XY } from "@/lib/tactics";
 import {
-  A, along, attackAt, bend, curve, defenseAt, defenseEnd, endOf, hitterOf, inCourt, lengthOf, MOST, spread, tidy,
+  A, along, attackAt, bend, cast, curve, defenseAt, defenseEnd, endOf, inCourt, lengthOf, MOST, spread, tidy,
   type Actor, type Man, type Plan, type Scene, type Side,
 } from "@/lib/custom";
 import { BallDot, Bench, Face, Ghost, ModeBar, place, Rivals, shortName, Surface, useAnimation, VIEW, type Tab } from "./court";
@@ -13,11 +13,13 @@ import Header from "./Header";
 
 type Plans = Partial<Record<Side, Plan>>;
 type Pick = { card: string } | { man: string } | null;
+type Job = "passer" | "hitter";
 type Phase = "setup" | "go" | "done" | "back";
 type Drag = { card: Card; x: number; y: number };
 
 const SAVED = "nvc-tuy-chinh";
 const SIDES: { value: Side; label: string }[] = [{ value: "attack", label: "Tấn công" }, { value: "defense", label: "Phòng thủ" }];
+const JOBS: { value: Job; label: string; short: string }[] = [{ value: "passer", label: "Đỡ bóng", short: "Đỡ" }, { value: "hitter", label: "Đập bóng", short: "Đập" }];
 const isXY = (p: unknown): p is XY => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
 function load(cards: Card[]): { side: Side; plans: Plans } {
@@ -29,7 +31,7 @@ function load(cards: Card[]): { side: Side; plans: Plans } {
       if (!p) continue;
       // Thẻ đã bị xóa thì bỏ qua.
       const men = p.men.filter((m) => cards.some((c) => c.id === m.id) && isXY(m.at) && m.path.every(isXY)).slice(0, MOST);
-      plans[value] = { men, hitter: p.hitter, rival: ATTACKS.includes(p.rival) ? p.rival : "right" };
+      plans[value] = { men, passer: p.passer, hitter: p.hitter, rival: ATTACKS.includes(p.rival) ? p.rival : "right" };
     }
     return { side: old.side === "defense" ? "defense" : "attack", plans };
   } catch {
@@ -38,13 +40,14 @@ function load(cards: Card[]): { side: Side; plans: Plans } {
 }
 
 /** Mũi tên để kéo: chưa vẽ thì nằm cạnh cầu thủ, vẽ rồi thì nằm ở cuối đường. */
-const knobAt = (m: Man, men: Man[]): XY => {
+const knobAt = (m: Man, men: Man[], marked: (string | undefined)[]): XY => {
   if (!m.path.length) return [Math.min(9.1, m.at[0] + 0.66), m.at[1] - 0.6];
   // Chạy tới đúng chỗ người khác đang đứng thì lùi mũi tên lại, để người đó vẫn bấm được.
   const [x, y] = endOf(m);
-  if (!men.some((o) => o !== m && Math.hypot(o.at[0] - x, o.at[1] - y) < 0.8)) return [x, y];
+  const there = men.find((o) => o !== m && Math.hypot(o.at[0] - x, o.at[1] - y) < 0.8);
+  if (!there) return [x, y];
   const line = curve(m);
-  return along(line, Math.max(0.5, 1 - 0.85 / lengthOf(line)));
+  return along(line, Math.max(0.5, 1 - (marked.includes(there.id) ? 1.4 : 0.85) / lengthOf(line)));
 };
 const heading = (m: Man) => {
   const line = curve(m);
@@ -56,6 +59,8 @@ const heading = (m: Man) => {
 export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (side: Side) => Man[]; onOpen: (m: Tab) => void }) {
   const [{ side, plans }, setAll] = useState(() => load(cards));
   const [pick, setPick] = useState<Pick>(null);
+  // Đã bấm Đỡ bóng hoặc Đập bóng, đang chờ bấm vào một người.
+  const [asking, setAsking] = useState<Job | null>(null);
   const [phase, setPhase] = useState<Phase>("setup");
   const [time, setTime] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -83,7 +88,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
   const scene = phase === "go" || phase === "done" ? sceneAt(time) : null;
   const pickedMan = pick && "man" in pick ? men.find((m) => m.id === pick.man) : undefined;
   const pickedCard = pick && "card" in pick ? byId(pick.card) : undefined;
-  const hitter = defending ? undefined : hitterOf(actors, plan.hitter);
+  const jobs: Partial<Record<Job, Actor>> = defending ? {} : cast(actors, plan);
 
   const store = (next: { side: Side; plans: Plans }) => {
     setAll(next);
@@ -106,20 +111,30 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     if (next === side) return;
     store({ side: next, plans: { ...plans, [side]: plan } });
     setPick(null);
+    setAsking(null);
     setSaid("");
     setWiped(null);
     setPhase("setup");
   };
   const wipe = () => {
-    change({ men: [], hitter: undefined });
+    change({ men: [], passer: undefined, hitter: undefined });
+    setAsking(null);
     setWiped(plan);
     setPick(null);
     setPhase("setup");
     setSaid("Đã xóa đội hình và đường chạy.");
   };
 
+  const assign = (job: Job, id: string) => {
+    change({ [job]: id });
+    setAsking(null);
+    setPick(null);
+    setSaid(`${shortName(byId(id)!)} sẽ ${job === "passer" ? "đỡ" : "đập"} bóng.`);
+  };
+
   const start = () => {
     setPick(null);
+    setAsking(null);
     setSaid("");
     setWiped(null);
     setTime(0);
@@ -140,8 +155,9 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     if (here) return move(card.id, at);
     // Thả lên người đang đứng thì thay người đó, giữ nguyên chỗ và đường chạy.
     if (under) {
-      const { hitter: h } = latest.current;
-      return change({ men: now.map((m) => (m === under ? { ...m, id: card.id } : m)), hitter: h === under.id ? card.id : h });
+      const swap = (id?: string) => (id === under.id ? card.id : id);
+      const { passer, hitter } = latest.current;
+      return change({ men: now.map((m) => (m === under ? { ...m, id: card.id } : m)), passer: swap(passer), hitter: swap(hitter) });
     }
     if (now.length >= MOST) return setSaid("Sân đã đủ sáu người. Thả lên một người để thay.");
     change({ men: [...now, { id: card.id, at: spread(at, others(card.id)), path: [] }] });
@@ -152,7 +168,8 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
       return { ...m, at, path: m.path.length ? bend([m.at, ...m.path], "first", at).slice(1) : [] };
     });
   const takeOut = (id: string) => {
-    change({ men: latest.current.men.filter((m) => m.id !== id), hitter: latest.current.hitter === id ? undefined : latest.current.hitter });
+    const { passer, hitter } = latest.current;
+    change({ men: latest.current.men.filter((m) => m.id !== id), passer: passer === id ? undefined : passer, hitter: hitter === id ? undefined : hitter });
     setPick(null);
     setSaid("");
   };
@@ -177,6 +194,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
       if (!live) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
         live = dragged.current = true;
+        setAsking(null);
         if (el.isConnected) el.setPointerCapture(id);
         setPick(null);
         on.begin?.();
@@ -260,11 +278,13 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     if (phase === "done") return rewind();
     if (!editing) return;
     setSaid("");
+    if (asking) return assign(asking, id);
     if (pickedCard) return add(pickedCard, men.find((m) => m.id === id)!.at);
     setPick(pickedMan?.id === id ? null : { man: id });
   };
   const pressCard = (card: Card, byKey: boolean) => {
     if (dragged.current) return;
+    setAsking(null);
     if (phase === "done") setPhase("setup");
     if (pickedMan && pickedMan.id !== card.id && !men.some((m) => m.id === card.id)) return add(card, pickedMan.at);
     // Bàn phím không chỉ được chỗ trên sân, nên đặt vào vùng trống đầu tiên.
@@ -295,18 +315,42 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
   const caption =
     running ? ""
     : phase === "done" ? ""
+    : asking ? `Bấm vào người sẽ ${asking === "passer" ? "đỡ" : "đập"} bóng.`
     : pickedCard ? `Bấm vào sân để đặt ${shortName(pickedCard)}.`
     : pickedMan ? "Bấm vào sân để vẽ đường chạy."
     : said ? said
     : !men.length ? "Kéo cầu\u00a0thủ vào bất\u00a0kỳ chỗ nào trên sân."
-    : !drawn ? "Kéo mũi tên để vẽ đường\u00a0chạy cho từng\u00a0người."
+    : !drawn ? "Kéo mũi tên để vẽ đường chạy."
     : defending ? "Chọn người đập, rồi bấm Bắt đầu."
-    : `Người đập: ${hitter?.name}. Bấm Bắt\u00a0đầu để xem cả đội chạy.`;
+    : "Bấm Bắt đầu để xem cả đội chạy.";
+  const showJobs = editing && !defending && men.length > 0;
   const action =
-    editing && pickedMan ? (
+    showJobs || (editing && pickedMan) ? (
       <>
-        {!defending && hitter?.id !== pickedMan.id && <button className="serve" onClick={() => { change({ hitter: pickedMan.id }); setPick(null); setSaid(`${shortName(byId(pickedMan.id)!)} sẽ là người đập.`); }}>Cho đập bóng</button>}
-        <button className="serve next" onClick={() => takeOut(pickedMan.id)}>Đưa ra</button>
+        {showJobs &&
+          JOBS.map((j) => (
+            <button
+              key={j.value}
+              className="job"
+              data-job={j.value}
+              aria-pressed={asking === j.value}
+              aria-label={`${j.label}: ${jobs[j.value]?.name}. Bấm để đổi người.`}
+              onClick={() => {
+                if (pickedMan) return assign(j.value, pickedMan.id);
+                setPick(null);
+                setSaid("");
+                setAsking(asking === j.value ? null : j.value);
+              }}
+            >
+              <b>{j.label}</b>
+              <span>{jobs[j.value]?.name}</span>
+            </button>
+          ))}
+        {pickedMan && (
+          <button className="job out" onClick={() => takeOut(pickedMan.id)} aria-label={`Đưa ${shortName(byId(pickedMan.id)!)} ra khỏi sân`} title="Đưa ra khỏi sân">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        )}
       </>
     ) : editing && !men.length && wiped ? <button className="serve next" onClick={() => { change(wiped); setSaid(""); }}>Hoàn tác</button> : null;
 
@@ -326,7 +370,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
           </div>
 
           <div className="stage">
-            <div className="pitch" ref={court} data-free data-aim={Boolean(drag || pick) || undefined} onClick={pressCourt}>
+            <div className="pitch" ref={court} data-free data-aim={Boolean(drag || pick) || undefined} data-asking={asking ?? undefined} onClick={pressCourt}>
               <Surface>
                 {men.map((m) => {
                   const line = lineOf(m);
@@ -360,22 +404,24 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
               {men.map((m) => {
                 const card = byId(m.id)!;
                 const at = spotOf(m);
-                const hits = hitter?.id === m.id;
+                const mine = JOBS.filter((j) => jobs[j.value]?.id === m.id);
                 return (
                   <button
                     key={m.id}
                     className="spot"
                     style={place(at)}
                     data-fit="free"
+                    data-job={mine.at(-1)?.value}
                     data-lifted={(lifted?.id === m.id && !onOurSide(lifted.at)) || undefined}
                     aria-pressed={pickedMan?.id === m.id}
-                    aria-label={`${card.name}, ${POSITION_NAME[card.position]}${hits ? ", người đập" : ""}${m.path.length ? ", đã có đường chạy" : ""}`}
+                    aria-label={`${card.name}, ${POSITION_NAME[card.position]}${mine.map((j) => `, ${j.label.toLowerCase()}`).join("")}${m.path.length ? ", đã có đường chạy" : ""}`}
                     aria-disabled={running}
                     onPointerDown={(e) => grabMan(e, m.id)}
                     onClick={press(() => pressMan(m.id))}
                     onKeyDown={(e) => nudge(e, ([dx, dy]) => move(m.id, [m.at[0] + dx, m.at[1] + dy]))}
                   >
                     <span className="disc"><Face card={card} /></span>
+                    {mine.length > 0 && <span className="does-job" aria-hidden="true">{mine.map((j) => <i key={j.value} data-job={j.value}>{j.short}</i>)}</span>}
                     <span className="tag" style={{ translate: `${-50 + 28 * Math.min(1, Math.max(0, 2 - at[0])) - 28 * Math.min(1, Math.max(0, at[0] - 7))}%` }}><b>{card.position}</b> {shortName(card)}</span>
                   </button>
                 );
@@ -384,7 +430,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
                 men.map((m) => {
                   if (lifted?.id === m.id && !m.path.length) return null;
                   const line = lineOf(m);
-                  const at = trace?.id === m.id ? line[line.length - 1] : knobAt(m, men);
+                  const at = trace?.id === m.id ? line[line.length - 1] : knobAt(m, men, [jobs.passer?.id, jobs.hitter?.id]);
                   const name = shortName(byId(m.id)!);
                   return (
                     <button

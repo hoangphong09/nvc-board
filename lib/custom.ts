@@ -9,7 +9,8 @@ import { clamp, ease, mix, type Ball, type XY } from "./tactics";
 export type Side = "attack" | "defense";
 /** `path` là các điểm phải chạy qua sau chỗ đứng `at`; rỗng là đứng yên. */
 export type Man = { id: string; at: XY; path: XY[] };
-export type Plan = { men: Man[]; hitter?: string; rival: Attack };
+/** `passer` và `hitter` là người được chọn đỡ bước một và đập; bỏ trống thì tự tìm người hợp nhất. */
+export type Plan = { men: Man[]; passer?: string; hitter?: string; rival: Attack };
 export type Actor = Man & { name: string; position: Position };
 export const MOST = 6;
 
@@ -90,18 +91,20 @@ const least = <A,>(list: A[], score: (a: A) => number) => list.reduce<A | undefi
 const nearNet = (m: Man) => endOf(m)[1];
 
 /** Ai đập: người được chọn, không thì người chạy tới gần lưới nhất, trừ chuyền hai. */
-export const hitterOf = (men: Actor[], chosen?: string) =>
+const hitterOf = (men: Actor[], chosen?: string) =>
   men.find((m) => m.id === chosen) ?? least(men.filter((m) => m.position !== "S" && m.position !== "Li"), nearNet) ?? least(men, nearNet);
 
 export const A = { serve: 0.6, pass: 1.9, set: 3.2, hit: 4.4, land: 4.9, end: 5.4 } as const;
 const PASS_ORDER: Position[] = ["Li", "WS", "OP", "MB", "S"];
 
-function cast(men: Actor[], chosen?: string) {
-  const hitter = hitterOf(men, chosen);
-  const rest = men.filter((m) => m !== hitter);
-  const setter = least(rest.filter((m) => m.position === "S"), nearNet) ?? (rest.length > 1 ? least(rest.filter((m) => m.position !== "Li"), nearNet) : undefined);
+/** Ai đỡ, ai chuyền, ai đập. Một người có thể vừa đỡ vừa đập. */
+export function cast(men: Actor[], plan: Plan) {
+  const hitter = hitterOf(men, plan.hitter);
+  const picked = men.find((m) => m.id === plan.passer);
+  const rest = men.filter((m) => m !== hitter && m !== picked);
+  const setter = least(rest.filter((m) => m.position === "S"), nearNet) ?? (rest.length > (picked ? 0 : 1) ? least(rest.filter((m) => m.position !== "Li"), nearNet) : undefined);
   // Người đứng sâu đỡ bước một; ngang nhau thì ưu tiên libero rồi chủ công.
-  const passer = least(men.filter((m) => m !== setter), (m) => PASS_ORDER.indexOf(m.position) - m.at[1] * 0.8);
+  const passer = picked ?? least(men.filter((m) => m !== setter), (m) => PASS_ORDER.indexOf(m.position) - m.at[1] * 0.8);
   return { hitter, setter, passer };
 }
 
@@ -109,7 +112,7 @@ export type Scene = { at: Record<string, XY>; ball: Ball | null; shot: [XY, XY] 
 const over = (t: number, from: number, to: number) => ease(clamp((t - from) / (to - from)));
 
 export function attackAt(plan: Plan, men: Actor[], t: number): Scene {
-  const { hitter, setter, passer } = cast(men, plan.hitter);
+  const { hitter, setter, passer } = cast(men, plan);
   const at = Object.fromEntries(
     men.map((m) => {
       const [from, to] = m === setter ? [0.7, 2.9] : m === passer ? [A.pass, 4.2] : m === hitter ? [1.7, 4.2] : [0.9, 3.4];
