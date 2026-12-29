@@ -216,7 +216,6 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const pickedSlot = pick && "slot" in pick ? pick.slot : null;
   const pickedCard = pick && "card" in pick ? byId(pick.card) : undefined;
   const live = phase === "go" || phase === "done";
-  const story = defending && rival && phase !== "setup" ? explain(rotation, rival, time) : "";
   const caption =
     defending && running ? ""
     : phase === "ready" ? rot.ready
@@ -229,12 +228,15 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     : defending ? (filled ? "Bấm một người để xem họ tấn công." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.")
     : (filled ? "Bấm Giao bóng để xem cả đội di chuyển." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.");
 
-  // Nút trong nửa sân đối phương. Ở tab Phòng thủ, khi không có nút nào thì hiện ba người đập để bấm chọn.
+  // Tab Tấn công: chú thích và nút nằm ở đầu cột bên phải. Trên điện thoại chỉ lúc đang chạy mới đưa xuống dưới.
+  const story = !defending ? caption : rival && phase !== "setup" ? explain(rotation, rival, time) : "";
+
+  // Nút đi kèm chú thích. Ở tab Phòng thủ, khi không có nút nào thì hiện ba người đập để bấm chọn.
   const action =
     phase === "done" && !defending && !pick ? (
       <>
-        <button className="serve" onClick={serve}>Giao bóng lại</button>
-        <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}>Sang vòng {((rotation + 1) % 6) + 1}</button>
+        <button className="serve" onClick={serve}>Giao <span>bóng </span>lại</button>
+        <button className="serve next" onClick={() => goTo((rotation + 1) % 6)}><span>Sang </span>vòng {((rotation + 1) % 6) + 1}</button>
       </>
     ) : running ? null
     : pickedSlot && lineup[pickedSlot] ? <button className="serve next" onClick={() => takeOut(pickedSlot)}>Đưa ra khỏi sân</button>
@@ -260,7 +262,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
           <div className="stage">
             <div className="pitch" ref={court} data-aim={Boolean(drag || pick) || undefined}>
               <Surface><Paths paths={paths} drawn={defending ? Math.min(1, Math.max(0, (time - D.set) / 0.8)) : trail(time)} struck={time >= D.hit} /></Surface>
-              {/* Nửa sân đối phương để trống, nên lời nhắc và nút nằm ở đó. */}
+              {/* Nửa sân đối phương để trống, nên lời nhắc và nút của tab Phòng thủ nằm ở đó (trên điện thoại thì cả hai tab). */}
               <div className="call" data-phase={phase} data-mode={mode}>
                 <p role="status">{caption}</p>
                 {action}
@@ -308,6 +310,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
           cards={cards}
           running={running}
           story={story}
+          action={!defending && action}
           picked={pickedCard?.id}
           onCourt={(c) => SLOTS.some((s) => lineup[s] === c.id)}
           onGrab={(e, c) => grab(e, c, SLOTS.find((s) => lineup[s] === c.id) ?? null)}

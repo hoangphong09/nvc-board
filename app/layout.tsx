@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Big_Shoulders } from "next/font/google";
+import { Be_Vietnam_Pro, Dela_Gothic_One } from "next/font/google";
 import "./globals.css";
 
-const body = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], variable: "--font-body" });
-const display = Big_Shoulders({ subsets: ["latin", "vietnamese"], weight: ["700", "800"], variable: "--font-display" });
+const body = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], variable: "--font-body" });
+const display = Dela_Gothic_One({ subsets: ["latin", "vietnamese"], weight: "400", variable: "--font-display" });
 
 export const metadata: Metadata = {
   title: "NVC Board, thẻ cầu thủ bóng chuyền",
