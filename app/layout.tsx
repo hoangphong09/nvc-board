@@ -6,7 +6,7 @@ const body = Be_Vietnam_Pro({ subsets: ["latin", "vietnamese"], weight: ["400", 
 const display = Dela_Gothic_One({ subsets: ["latin", "vietnamese"], weight: "400", variable: "--font-display" });
 
 export const metadata: Metadata = {
-  title: "NVC Board, thẻ cầu thủ bóng chuyền",
+  title: "NVC Board",
   description: "Bộ thẻ cầu thủ của đội bóng chuyền NVC. Lọc theo vị trí trên sân và hạng thẻ.",
 };
 export const viewport: Viewport = { themeColor: "#0c3a33" };
