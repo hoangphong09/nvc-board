@@ -12,6 +12,8 @@ Trên Vercel, danh sách thẻ (`data/cards.json`) và ảnh (`anh/*`) nằm tro
 
 Thư mục `seed/` là bộ 27 thẻ ban đầu. `scripts/seed.mjs` chạy trước mỗi lần build và chỉ nạp bộ này khi kho còn trống. Sửa thẻ thì sửa ở `/quan-ly`, không sửa trong `seed/`.
 
+Hình cầu thủ trong vòng tròn ở trang Chiến thuật nằm ở `public/nguoi/` (vẽ riêng, không khung và chữ), khớp với tệp ảnh thẻ trong `lib/portrait.ts`. Thẻ mới hoặc thẻ đổi ảnh chưa có hình riêng thì trang tự cắt từ ảnh thẻ, phía trên chỉ số.
+
 ## Chạy trên máy
 
 ```bash

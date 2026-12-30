@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { imageUrl, POSITION_NAME, POSITIONS, type Card, type Position } from "@/lib/card";
+import { portrait } from "@/lib/portrait";
 import { ZONES, type Ball, type XY } from "@/lib/tactics";
 import { ATTACKS, RIVALS, rivalsAt, type Attack } from "@/lib/defense";
 
@@ -155,7 +156,10 @@ export const Ghost = ({ card, x, y }: { card: Card; x: number; y: number }) => (
   <img className="ghost" src={imageUrl(card.thumb)} alt="" width={480} height={660} style={{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(-3deg)` }} />
 );
 
-export const Face = ({ card }: { card: Card }) => <img src={imageUrl(card.thumb)} alt="" width={480} height={660} draggable={false} />;
+export function Face({ card }: { card: Card }) {
+  const { src, whole } = portrait(card);
+  return <img key={src} className={whole ? "whole" : undefined} src={src} alt="" width={whole ? 360 : 480} height={whole ? 360 : 660} draggable={false} />;
+}
 
 export function BallDot({ ball: { at, lift, seen } }: { ball: Ball }) {
   return (

@@ -173,8 +173,9 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .spot[data-fit] { z-index: 2; cursor: grab; }
 .spot:focus-visible { outline: none; } .spot:focus-visible .disc { outline: 3px solid var(--SSR); outline-offset: 4px; }
 .disc { --ring: var(--chalk); position: relative; display: grid; place-content: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 3px dashed var(--ring); background: #0a2621b0; font: 700 clamp(.78rem, 3.6cqw, 1.45rem)/1 var(--label); transition: scale .15s; }
-/* Vòng tròn cắt trong vùng chỉ có người: trên chỉ số và ký hiệu vị trí, bên trong viền thẻ. Đúng cho mọi thẻ dùng chung khung 8:11. */
+/* Thẻ chưa có hình riêng: cắt trong vùng chỉ có người: trên chỉ số và ký hiệu vị trí, bên trong viền thẻ. Đúng cho mọi thẻ khung 8:11. */
 .disc img { position: absolute; width: 125%; height: auto; max-width: none; aspect-ratio: 8/11; left: -9.8%; top: -13.4%; object-fit: cover; pointer-events: none; }
+.disc img.whole { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; } /* hình cắt sẵn, lib/portrait.ts */
 .spot[data-fit] .disc { border: .75cqw solid var(--ring); box-shadow: 0 0 0 2px var(--ink), 0 5px 12px #0007; background: var(--ink); }
 [data-fit=ok] { --edge: var(--ok); } [data-fit=bad] { --edge: var(--bad); }
 .spot[data-fit] .disc { --ring: var(--edge); }
