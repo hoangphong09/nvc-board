@@ -74,9 +74,9 @@ export function Bench({ cards, running, story, action, picked, onCourt, onGrab, 
     <section className="bench" aria-label="Danh sách cầu thủ" data-running={running || undefined}>
       <h2 hidden={Boolean(story)}>Cầu thủ</h2>
       <p className="story" role="status">{story}</p>
-      <div className="bench-in" inert={running}>
+      <div className="bench-in">
         <div className="bar">
-        <div className="roles" role="group" aria-label="Lọc theo vị trí">
+        <div className="roles" inert={running} role="group" aria-label="Lọc theo vị trí">
           <button aria-pressed={!role} onClick={() => setRole(null)}>Tất cả</button>
           {POSITIONS.map((p) => (
             <button key={p} aria-pressed={role === p} title={POSITION_NAME[p]} aria-label={POSITION_NAME[p]} onClick={() => setRole(role === p ? null : p)}>
@@ -86,7 +86,7 @@ export function Bench({ cards, running, story, action, picked, onCourt, onGrab, 
         </div>
         {action && <div className="acts">{action}</div>}
         </div>
-        <ul>
+        <ul inert={running}>
           {cards.filter((c) => !role || c.position === role).map((c) => {
             const on = onCourt(c);
             return (
@@ -164,3 +164,15 @@ export function Surface({ children }: { children?: ReactNode }) {
     </svg>
   );
 }
+
+const ICONS = {
+  pause: <path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z" fill="currentColor" />,
+  play: <path d="M7 4.2v15.6L19.5 12z" fill="currentColor" />,
+  again: <path d="M3.5 4.5v5h5M4 9.5A8.5 8.5 0 1 1 3.6 14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />,
+};
+export const IconButton = ({ icon, quiet, onClick, children }: { icon: keyof typeof ICONS; quiet?: boolean; onClick: () => void; children: string }) => (
+  <button className={`serve with-icon${quiet ? " next" : ""}`} onClick={onClick}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[icon]}</svg>
+    {children}
+  </button>
+);

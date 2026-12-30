@@ -1,5 +1,5 @@
 import { POSITION_NAME } from "./card";
-import { clamp, ease, front, mix, ROTATIONS, SLOT_ROLE, SLOTS, spots, type Ball, type Frame, type Move, type Slot, type Spots, type XY } from "./tactics";
+import { clamp, ease, front, mix, ROTATIONS, SLOT_ROLE, SLOTS, spots, type Ball, type Slot, type Spots, type XY } from "./tactics";
 
 /*
  * Ba người hàng trên đứng cụm giữa lưới rồi di chuyển chắn theo đường chuyền của đối phương (Phong chốt).
@@ -51,42 +51,16 @@ const GUARD: Record<Attack, Record<Job, XY>> = {
 };
 
 const DIGGER: Record<Attack, Job> = { right: "leftBack", left: "middleBack", middle: "leftBack" };
+/** Chỗ người đỡ đứng chờ cú đập. */
+export const DIGGER_SPOT = Object.fromEntries(ATTACKS.map((a) => [a, GUARD[a][DIGGER[a]]])) as Record<Attack, XY>;
 /** Bóng đỡ lên thường không sát lưới như bóng bước một. */
 export const SETTER: Record<Attack, XY> = { left: [5.4, 1.7], middle: [5.7, 2.5], right: [5.4, 1.7] };
 export const RIVAL_SETTER: XY = [3, -0.85];
 
 export const ready = (r: number): Spots => spots((s) => READY[jobOf(r, s)]);
-const guard = (r: number, a: Attack): Spots => spots((s) => GUARD[a][jobOf(r, s)]);
+export const guard = (r: number, a: Attack): Spots => spots((s) => GUARD[a][jobOf(r, s)]);
 
 export const D = { set: 1.7, move: 1.8, guard: 3.6, hit: 5, dig: 5.6, up: 6.9, end: 7.8 } as const;
-
-export function defenseAt(r: number, a: Attack, t: number): Frame {
-  const [from, to] = [ready(r), guard(r, a)];
-  const players = spots((s) => {
-    const at = mix(from[s], to[s], ease(clamp((t - D.move) / (D.guard - D.move))));
-    // Đỡ được bóng thì chuyền hai chạy tới chỗ bóng rơi.
-    return s === "s" ? mix(at, SETTER[a], ease(clamp((t - D.dig + 0.2) / (D.up - D.dig)))) : at;
-  });
-  return { spots: players, ball: ballAt(r, a, t) };
-}
-
-const digSpot = (r: number, a: Attack): XY => {
-  const [x, y] = GUARD[a][DIGGER[a]];
-  return [x, y - 0.7];
-};
-
-function ballAt(r: number, a: Attack, t: number): Ball {
-  const hit: XY = [RIVALS[a].x, -0.35];
-  return flight(
-    [
-      [D.set, [5.5, -3.5], RIVAL_SETTER, 0.8],
-      [D.hit, RIVAL_SETTER, hit, 1],
-      [D.dig, hit, digSpot(r, a), 0.15],
-      [D.up, digSpot(r, a), [SETTER[a][0], SETTER[a][1] - 0.7], 1],
-    ],
-    t,
-  );
-}
 
 export type Leg = [end: number, from: XY, to: XY, height: number];
 /** Bóng bay qua từng chặng nối tiếp nhau, hết chặng cuối thì đứng yên. */
@@ -109,12 +83,6 @@ export function rivalsAt(a: Attack | null, t: number): { hitters: Record<Attack,
   ) as Record<Attack, XY>;
   return { hitters, setter: RIVAL_SETTER };
 }
-
-export const defenseMoves = (r: number, a: Attack): Move & { hit: [XY, XY] } => ({
-  from: ready(r),
-  to: guard(r, a),
-  hit: [[RIVALS[a].x, -0.35], digSpot(r, a)],
-});
 
 export function explain(r: number, a: Attack, t: number) {
   const who = (job: Job) => POSITION_NAME[SLOT_ROLE[SLOTS.find((s) => jobOf(r, s) === job)!]];

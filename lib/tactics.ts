@@ -24,6 +24,8 @@ type Rotation = {
   serveX: number;
   ready: string;
   go: string;
+  /** Đối chuyền và chủ công hàng trên tấn công ngay ở biên đang đứng, không đổi cánh (Phong chốt cho vòng 1). */
+  stay?: true;
 };
 
 export const ROTATIONS: Rotation[] = [
@@ -33,7 +35,8 @@ export const ROTATIONS: Rotation[] = [
     passer: "li",
     serveX: 1.4,
     ready: "Hai chủ công và libero đỡ bước một. Chuyền hai nép vào góc phải để tránh đường bóng.",
-    go: "Chuyền hai chạy lên lưới. Chủ công hàng trên và đối chuyền đổi cánh cho nhau.",
+    go: "Chuyền hai chạy lên lưới. Đối chuyền giữ biên trái, chủ công hàng trên giữ biên phải, không đổi cánh.",
+    stay: true,
   },
   {
     zone: { ws2: 4, op: 3, mb: 2, li: 5, s: 6, ws1: 1 },
@@ -82,16 +85,17 @@ export const front = (r: Rotation, s: Slot) => [2, 3, 4].includes(r.zone[s]);
 
 export const base = (r: number) => spots((s) => ZONES[ROTATIONS[r].zone[s]]);
 
-/** Vị trí sở trường: gần như giống nhau ở cả sáu vòng, chỉ khác ai đang ở hàng trên. */
+/** Vị trí sở trường: gần như giống nhau ở cả sáu vòng, chỉ khác ai đang ở hàng trên. Vòng 1 thì hai biên giữ nguyên người. */
 export const switched = (r: number) =>
   spots((s) => {
     const up = front(ROTATIONS[r], s);
+    const { stay } = ROTATIONS[r];
     switch (SLOT_ROLE[s]) {
       case "S": return [6, 0.92];
       case "MB": return [4.5, 0.92];
-      case "OP": return up ? [7.8, 1.4] : [7.6, 6.9];
+      case "OP": return up ? [stay ? 1.3 : 7.8, 1.4] : [7.6, 6.9];
       case "Li": return [1.8, 6.9];
-      case "WS": return up ? [1.3, 1.4] : [4.5, 6.9];
+      case "WS": return up ? [stay ? 7.8 : 1.3, 1.4] : [4.5, 6.9];
     }
   });
 
@@ -101,7 +105,7 @@ export function spots(f: (s: Slot) => XY): Spots {
 
 /** Mốc thời gian của một lượt, tính bằng giây. */
 export const T = { ready: 1.4, serve: 3.6, run: 4.1, pass: 4.9, set: 6, end: 7.1 } as const;
-const RUN = 2.1;
+export const RUN = 2.1;
 
 export const clamp = (v: number) => Math.min(1, Math.max(0, v));
 export const ease = (v: number) => (v < 0.5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2);
@@ -109,37 +113,10 @@ export const mix = (a: XY, b: XY, k: number): XY => [a[0] + (b[0] - a[0]) * k, a
 export const between = (a: Spots, b: Spots, k: number) => spots((s) => mix(a[s], b[s], ease(clamp(k))));
 
 /** Người đỡ bóng chờ chạm bóng xong mới chạy, những người khác chạy ngay sau khi bóng rời tay. */
-const start = (r: Rotation, s: Slot) => (s === r.passer ? T.pass : T.run);
+export const start = (r: Rotation, s: Slot) => (s === r.passer ? T.pass : T.run);
 
 export type Ball = { at: XY; lift: number; seen: number };
 export type Frame = { spots: Spots; ball: Ball | null };
-export type Move = { from: Spots; to: Spots };
-
-export function frameAt(r: number, t: number): Frame {
-  const rot = ROTATIONS[r];
-  const [from, to] = [base(r), switched(r)];
-  const players = spots((s) =>
-    t < T.serve
-      ? mix(from[s], rot.receive[s], ease(clamp(t / T.ready)))
-      : mix(rot.receive[s], to[s], ease(clamp((t - start(rot, s)) / RUN))),
-  );
-  return { spots: players, ball: ballAt(rot, t) };
-}
-
-function ballAt(rot: Rotation, t: number): Ball | null {
-  if (t < T.serve) return null;
-  const [px, py] = rot.receive[rot.passer];
-  const hands: XY = [px, py - 0.75];
-  const setter: XY = [6, 0.3];
-  if (t < T.pass) {
-    const k = (t - T.serve) / (T.pass - T.serve);
-    return { at: mix([rot.serveX, -3.4], hands, k), lift: Math.sin(Math.PI * k), seen: clamp(k * 8) };
-  }
-  const k = clamp((t - T.pass) / (T.set - T.pass));
-  return { at: mix(hands, setter, k), lift: Math.sin(Math.PI * k), seen: 1 };
-}
-
-export const moves = (r: number): Move => ({ from: ROTATIONS[r].receive, to: switched(r) });
 
 /** Độ dài đường chạy đã vẽ ra, từ 0 tới 1. */
 export const trail = (t: number) => clamp((t - T.serve) / 0.6);
