@@ -1,25 +1,24 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { POSITION_NAME, type Card } from "@/lib/card";
 import { ATTACKS } from "@/lib/defense";
 import { ease, mix, ZONES, type XY } from "@/lib/tactics";
 import {
-  A, along, attackAt, bend, cast, curve, defenseAt, defenseEnd, endOf, inCourt, lengthOf, MOST, spread, tidy,
+  A, attackAt, bend, cast, curve, defenseAt, defenseEnd, inCourt, MOST, spread,
   type Actor, type Man, type Plan, type Scene, type Side,
 } from "@/lib/custom";
-import { BallDot, Bench, Face, Ghost, ModeBar, place, Rivals, shortName, Surface, useAnimation, VIEW, type Tab } from "./court";
+import { BallDot, Bench, Face, Ghost, ModeBar, place, Rivals, shortName, Surface, useAnimation, type Tab } from "./court";
 import Header from "./Header";
+import { cleanRoute, JobButton, JOBS, JobTags, Knob, nudge, onOurSide, usePull, type Job, type Trace } from "./routes";
 
 type Plans = Partial<Record<Side, Plan>>;
 type Pick = { card: string } | { man: string } | null;
-type Job = "passer" | "hitter";
 type Phase = "setup" | "go" | "done" | "back";
 type Drag = { card: Card; x: number; y: number };
 
 const SAVED = "nvc-tuy-chinh";
 const SIDES: { value: Side; label: string }[] = [{ value: "attack", label: "Tấn công" }, { value: "defense", label: "Phòng thủ" }];
-const JOBS: { value: Job; label: string; short: string }[] = [{ value: "passer", label: "Đỡ bóng", short: "Đỡ" }, { value: "hitter", label: "Đập bóng", short: "Đập" }];
 const isXY = (p: unknown): p is XY => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 
 function load(cards: Card[]): { side: Side; plans: Plans } {
@@ -39,23 +38,6 @@ function load(cards: Card[]): { side: Side; plans: Plans } {
   }
 }
 
-/** Mũi tên để kéo: chưa vẽ thì nằm cạnh cầu thủ, vẽ rồi thì nằm ở cuối đường. */
-const knobAt = (m: Man, men: Man[], marked: (string | undefined)[]): XY => {
-  if (!m.path.length) return [Math.min(9.1, m.at[0] + 0.66), m.at[1] - 0.6];
-  // Chạy tới đúng chỗ người khác đang đứng thì lùi mũi tên lại, để người đó vẫn bấm được.
-  const [x, y] = endOf(m);
-  const there = men.find((o) => o !== m && Math.hypot(o.at[0] - x, o.at[1] - y) < 0.8);
-  if (!there) return [x, y];
-  const line = curve(m);
-  return along(line, Math.max(0.5, 1 - (marked.includes(there.id) ? 1.4 : 0.85) / lengthOf(line)));
-};
-const heading = (m: Man) => {
-  const line = curve(m);
-  if (line.length < 2) return -45;
-  const [a, b] = [line[Math.max(0, line.length - 3)], line[line.length - 1]];
-  return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
-};
-
 export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (side: Side) => Man[]; onOpen: (m: Tab) => void }) {
   const [{ side, plans }, setAll] = useState(() => load(cards));
   const [pick, setPick] = useState<Pick>(null);
@@ -66,9 +48,8 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
   const [drag, setDrag] = useState<Drag | null>(null);
   const [said, setSaid] = useState("");
   const [wiped, setWiped] = useState<Plan | null>(null);
-  const [trace, setTrace] = useState<{ id: string; line: XY[] } | null>(null);
+  const [trace, setTrace] = useState<Trace | null>(null);
   const court = useRef<HTMLDivElement>(null);
-  const dragged = useRef(false);
   const animate = useAnimation();
 
   const byId = (id?: string) => cards.find((c) => c.id === id);
@@ -174,50 +155,14 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     setSaid("");
   };
   const route = (id: string, path: XY[]) => {
-    setMan(id, (m) => ({ ...m, path: lengthOf([m.at, ...path]) < 0.6 ? [] : path.map(inCourt) }));
+    setMan(id, (m) => ({ ...m, path: cleanRoute(m.at, path) }));
     setSaid("");
   };
 
-  /* Mọi thao tác kéo đi qua một chỗ. Kéo dưới 6 px vẫn tính là bấm. */
-  const metre = (x: number, y: number): XY => {
-    const box = court.current!.getBoundingClientRect();
-    return [((x - box.left) / box.width) * VIEW.width + VIEW.left, ((y - box.top) / box.height) * VIEW.height + VIEW.top];
-  };
-  const onOurSide = ([x, y]: XY) => x > -0.9 && x < 9.9 && y > -0.6 && y < 9.5;
-  const follow = (e: ReactPointerEvent<HTMLElement>, on: { begin?: () => void; move: (at: XY, ev: PointerEvent) => void; drop: (at: XY) => void; cancel?: () => void }) => {
-    dragged.current = false;
-    if (running || e.button !== 0) return;
-    const [x0, y0, id, el] = [e.clientX, e.clientY, e.pointerId, e.currentTarget];
-    let live = false;
-    const step = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return;
-      if (!live) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
-        live = dragged.current = true;
-        setAsking(null);
-        if (el.isConnected) el.setPointerCapture(id);
-        setPick(null);
-        on.begin?.();
-      }
-      on.move(metre(ev.clientX, ev.clientY), ev);
-    };
-    const stop = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return;
-      removeEventListener("pointermove", step);
-      removeEventListener("pointerup", stop);
-      removeEventListener("pointercancel", stop);
-      if (!live) return;
-      setTimeout(() => (dragged.current = false));
-      if (ev.type === "pointercancel") on.cancel?.();
-      else on.drop(metre(ev.clientX, ev.clientY));
-    };
-    addEventListener("pointermove", step);
-    addEventListener("pointerup", stop);
-    addEventListener("pointercancel", stop);
-  };
-  const press = (f: () => void) => () => {
-    if (!dragged.current) f();
-  };
+  const { dragged, metre, follow, press, pullRoute } = usePull(court, running, () => {
+    setAsking(null);
+    setPick(null);
+  });
 
   const [lifted, setLifted] = useState<{ id: string; at: XY } | null>(null);
   const grabMan = (e: ReactPointerEvent<HTMLElement>, id: string) =>
@@ -241,29 +186,6 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
       },
       cancel: () => setDrag(null),
     });
-  const grabKnob = (e: ReactPointerEvent<HTMLElement>, man: Man) => {
-    // Chưa có đường thì vẽ theo tay; có rồi thì kéo đầu mũi tên để nắn lại.
-    const old = man.path;
-    let line: XY[] = [man.at, ...old];
-    follow(e, {
-      move: (raw) => {
-        const at = inCourt(raw);
-        if (old.length) line = bend([man.at, ...old], "last", at);
-        else {
-          const last = line[line.length - 1];
-          if (Math.hypot(at[0] - last[0], at[1] - last[1]) < 0.12) return;
-          line = [...line, at];
-        }
-        setTrace({ id: man.id, line });
-      },
-      drop: () => {
-        setTrace(null);
-        route(man.id, (old.length ? line : tidy(line)).slice(1));
-      },
-      cancel: () => setTrace(null),
-    });
-  };
-
   const pressCourt = (e: MouseEvent) => {
     if (!editing || dragged.current || !pick || (e.target as Element).closest("button")) return;
     const at = metre(e.clientX, e.clientY);
@@ -295,14 +217,6 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     setSaid("");
     setPick(pickedCard?.id === card.id ? null : { card: card.id });
   };
-  /** Phím mũi tên: dời người, hoặc dời đầu đường chạy. */
-  const nudge = (e: KeyboardEvent, go: (d: XY) => void) => {
-    const d = ({ ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] } as Record<string, XY>)[e.key];
-    if (!d || !editing) return;
-    e.preventDefault();
-    go(d);
-  };
-
   const ends = phase === "back" ? sceneAt(total).at : null;
   const spotOf = (m: Man): XY =>
     scene ? scene.at[m.id] : ends ? mix(ends[m.id], m.at, ease(time)) : lifted?.id === m.id ? lifted.at : m.at;
@@ -329,22 +243,18 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
       <>
         {showJobs &&
           JOBS.map((j) => (
-            <button
+            <JobButton
               key={j.value}
-              className="job"
-              data-job={j.value}
-              aria-pressed={asking === j.value}
-              aria-label={`${j.label}: ${jobs[j.value]?.name}. Bấm để đổi người.`}
+              job={j}
+              name={jobs[j.value]?.name}
+              asking={asking === j.value}
               onClick={() => {
                 if (pickedMan) return assign(j.value, pickedMan.id);
                 setPick(null);
                 setSaid("");
                 setAsking(asking === j.value ? null : j.value);
               }}
-            >
-              <b>{j.label}</b>
-              <span>{jobs[j.value]?.name}</span>
-            </button>
+            />
           ))}
         {pickedMan && (
           <button className="job out" onClick={() => takeOut(pickedMan.id)} aria-label={`Đưa ${shortName(byId(pickedMan.id)!)} ra khỏi sân`} title="Đưa ra khỏi sân">
@@ -418,10 +328,10 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
                     aria-disabled={running}
                     onPointerDown={(e) => grabMan(e, m.id)}
                     onClick={press(() => pressMan(m.id))}
-                    onKeyDown={(e) => nudge(e, ([dx, dy]) => move(m.id, [m.at[0] + dx, m.at[1] + dy]))}
+                    onKeyDown={(e) => editing && nudge(e, ([dx, dy]) => move(m.id, [m.at[0] + dx, m.at[1] + dy]))}
                   >
                     <span className="disc"><Face card={card} /></span>
-                    {mine.length > 0 && <span className="does-job" aria-hidden="true">{mine.map((j) => <i key={j.value} data-job={j.value}>{j.short}</i>)}</span>}
+                    <JobTags jobs={mine} />
                     <span className="tag" style={{ translate: `${-50 + 28 * Math.min(1, Math.max(0, 2 - at[0])) - 28 * Math.min(1, Math.max(0, at[0] - 7))}%` }}><b>{card.position}</b> {shortName(card)}</span>
                   </button>
                 );
@@ -429,29 +339,23 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
               {editing &&
                 men.map((m) => {
                   if (lifted?.id === m.id && !m.path.length) return null;
-                  const line = lineOf(m);
-                  const at = trace?.id === m.id ? line[line.length - 1] : knobAt(m, men, [jobs.passer?.id, jobs.hitter?.id]);
                   const name = shortName(byId(m.id)!);
                   return (
-                    <button
+                    <Knob
                       key={m.id}
-                      className="knob"
-                      style={place(at)}
-                      data-drawn={m.path.length > 0 || trace?.id === m.id || undefined}
-                      aria-label={m.path.length ? `Cuối đường chạy của ${name}: kéo để nắn, bấm để xóa` : `Kéo để vẽ đường chạy cho ${name}`}
-                      title={m.path.length ? "Kéo để nắn lại, bấm để xóa" : "Kéo để vẽ đường chạy"}
-                      onPointerDown={(e) => grabKnob(e, m)}
-                      onClick={press(() => {
+                      man={m}
+                      men={men}
+                      marked={[jobs.passer?.id, jobs.hitter?.id]}
+                      trace={trace}
+                      name={name}
+                      onGrab={(e) => pullRoute(e, m, setTrace, (path) => route(m.id, path))}
+                      onPress={press(() => {
                         if (!m.path.length) return setPick({ man: m.id });
                         route(m.id, []);
                         setSaid(`Đã xóa đường chạy của ${name}.`);
                       })}
-                      onKeyDown={(e) => nudge(e, ([dx, dy]) => { const [x, y] = endOf(m); route(m.id, m.path.length ? bend([m.at, ...m.path], "last", [x + dx, y + dy]).slice(1) : [[x + dx * 2, y + dy * 2]]); })}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true" style={{ rotate: `${heading(trace?.id === m.id ? { ...m, path: line.slice(1) } : m)}deg` }}>
-                        <path d="M4 12h15M13 5.5 19.5 12 13 18.5" />
-                      </svg>
-                    </button>
+                      onRoute={(path) => route(m.id, path)}
+                    />
                   );
                 })}
               {scene?.ball && <BallDot ball={scene.ball} />}

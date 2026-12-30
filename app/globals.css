@@ -26,7 +26,7 @@ h1, h2, strong { font-family: var(--display); font-weight: 400; line-height: 1.2
 /* Đầu trang và lưới */
 .top { display: flex; align-items: center; gap: 1.25rem; padding: 1.1rem var(--side) .9rem; }
 .top, main { --side: clamp(1rem, 4vw, 3.5rem); }
-.top h1 { font-size: 1.6rem; }
+.top h1 { font-size: 1.6rem; } .top h1 a { display: flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: none; }
 .top > a { margin-left: auto; }
 .top nav { margin-left: auto; display: flex; gap: .4rem; }
 .top nav a { display: grid; place-content: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 4px; font-weight: 600; text-decoration: none; border: 2px solid #0000; }
@@ -161,7 +161,7 @@ dialog::backdrop { background: #061c18e8; }
 .serve { pointer-events: auto; min-height: 2.75rem; padding: 0 clamp(.7rem, 3.4cqw, 1.5rem); border-radius: 4px; background: var(--SSR); color: var(--ink); font: 700 clamp(.95rem, 3.7cqw, 1.2rem)/1 var(--label); white-space: nowrap; animation: serve .28s cubic-bezier(.2,.8,.3,1); }
 .serve:hover { background: #ffc566; }
 .next { background: var(--cream); } .next:hover { background: #fff; }
-.call[data-mode=defense] { align-content: start; padding-top: .6rem; } .pitch:not([data-free]) .call[data-mode=attack] { display: none; }
+.call[data-mode=defense] { align-content: start; padding-top: .6rem; } .pitch:not([data-free]) .call[data-mode=attack] { display: none; } .pitch:not([data-free]) .call[data-mode=attack][data-phase=paused] { display: flex; }
 .call[data-mode=defense]:not(:has(button)) p { white-space: nowrap; }
 .rival { position: absolute; z-index: 4; display: grid; place-content: center; width: 11.5cqw; height: 11.5cqw; translate: -50% -50%; border-radius: 50%; background: var(--ink); border: 2px solid var(--mist); color: var(--mist); font: 700 clamp(.85rem, 3.3cqw, 1.3rem)/1 var(--label); }
 button.rival:disabled { cursor: default; opacity: 1; }
@@ -216,7 +216,8 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .shot[data-ours] { stroke: #ffd23f; }
 .ball, .shade { position: absolute; z-index: 3; width: 4.4cqw; height: 4.4cqw; pointer-events: none; }
 .shade { z-index: 2; translate: -50% -50%; height: 1.6cqw; width: 3.6cqw; border-radius: 50%; background: #04120f; }
-.bench-in { transition: opacity .2s; } .bench-in[inert] { opacity: .45; }
+.bench-in [inert] { opacity: .45; } .roles, .bench ul { transition: opacity .2s; }
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; } .with-icon svg { flex: none; width: 1.2rem; height: 1.2rem; margin-left: -.15rem; }
 .bench h2 { font-size: 1.5rem; line-height: 2.75rem; }
 .bar { container-type: inline-size; } .bench-in > .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .5rem; }
 .acts { display: flex; gap: .4rem; } .acts .serve { font-size: 1rem; padding: 0 .85rem; } .acts .serve::first-letter { text-transform: uppercase; }
@@ -335,12 +336,14 @@ form input, form select { width: 100%; }
   .tag { font-size: clamp(.68rem, 2.7cqw, 1rem); padding: .05rem .25rem; }
   .bench { flex: none; min-width: 0; background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
   .bench { position: relative; }
-  .bench-in[inert] { opacity: .4; }
+  .bench-in [inert] { opacity: .4; }
   /* Lúc đang chạy không chọn người được, nên lời giải thích dùng luôn chỗ này. */
-  .bench:has(.story:not(:empty)) .bench-in[inert] { opacity: 0; }
+  .bench:has(.story:not(:empty)) .bench-in [inert] { opacity: 0; }
   .story { position: absolute; inset: 0; z-index: 1; place-content: center; text-align: center; text-wrap: balance; padding: 1rem 1.5rem; font-size: 1.1rem; max-width: none; }
   .bench:not([data-running]) .story { display: none; }
-  .bench h2, .acts { display: none; } .bar { container-type: normal; } .bench-in > .bar { display: block; }
+  .bench h2, .acts { display: none; }
+  .bench[data-running] .acts { position: absolute; z-index: 2; inset: auto 0 calc(env(safe-area-inset-bottom) + .75rem); display: flex; justify-content: center; gap: .6rem; } .acts .with-icon { font-size: 1rem; min-height: 2.75rem; padding: 0 1.2rem; }
+  .bench[data-running]:has(.acts) .story { padding-bottom: 4rem; padding-top: .4rem; font-size: 1rem; } .bar { container-type: normal; } .bench-in > .bar { display: block; }
   .pitch:not([data-free]) .call[data-mode=attack] { display: flex; } .pitch:not([data-free]) .call:is([data-phase=ready], [data-phase=go])[data-mode=attack] { display: none; }
   .roles { flex-wrap: nowrap; gap: 0; padding: 0 calc(var(--side) - .5rem); justify-content: space-between; max-width: 32rem; }
   .roles button { border: 0; border-radius: 0; padding: 0 .5rem; min-width: 2.75rem; font-size: .95rem; color: var(--mist); }
