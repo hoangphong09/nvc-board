@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { imageUrl, POSITION_NAME, POSITIONS, type Card, type Position } from "@/lib/card";
 import { ZONES, type Ball, type XY } from "@/lib/tactics";
 import { ATTACKS, RIVALS, rivalsAt, type Attack } from "@/lib/defense";
@@ -58,7 +59,43 @@ export function ModeBar({ mode, running, wipe, onOpen }: { mode: Mode; running: 
   );
 }
 
+export type Panel = { open: boolean; set: (open: boolean) => void };
+const FOLDED = "nvc-an-the";
+/** Đóng, mở danh sách cầu thủ. Đóng thì sân lớn hết chỗ trống; lựa chọn được nhớ trong trình duyệt. */
+export function usePanel(): Panel {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(FOLDED)) setOpen(false);
+    } catch {}
+  }, []);
+  const set = (next: boolean) => {
+    if (next === open) return;
+    try {
+      if (next) localStorage.removeItem(FOLDED);
+      else localStorage.setItem(FOLDED, "1");
+    } catch {}
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return setOpen(next);
+    document.startViewTransition(() => flushSync(() => setOpen(next)));
+  };
+  return { open, set };
+}
+
+/** Nút đóng, mở danh sách. Máy tính: cạnh hàng vòng xoay. Điện thoại: ngay trên thanh cầu thủ. */
+export function PanelToggle({ panel: { open, set }, low }: { panel: Panel; low?: boolean }) {
+  const label = open ? "Ẩn danh sách thẻ, sân rộng hơn" : "Hiện danh sách thẻ";
+  return (
+    <button className={low ? "fold low" : "fold"} aria-expanded={open} aria-label={label} title={label} onClick={() => set(!open)}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {low ? <path d={open ? "M5 9l7 7 7-7" : "M5 15l7-7 7 7"} /> : <><path d="M3.5 5h17v14h-17zM14.5 5v14" /><path d={open ? "M7.5 9.5 10 12l-2.5 2.5" : "M10 9.5 7.5 12l2.5 2.5"} /></>}
+      </svg>
+      {!low && <span aria-hidden="true">{open ? "Ẩn thẻ" : "Hiện thẻ"}</span>}
+    </button>
+  );
+}
+
 type BenchProps = {
+  panel: Panel;
   cards: Card[];
   running: boolean;
   story: string;
@@ -68,7 +105,7 @@ type BenchProps = {
   onGrab: (e: ReactPointerEvent<HTMLElement>, c: Card) => void;
   onPress: (c: Card, byKey: boolean) => void;
 };
-export function Bench({ cards, running, story, action, picked, onCourt, onGrab, onPress }: BenchProps) {
+export function Bench({ panel, cards, running, story, action, picked, onCourt, onGrab, onPress }: BenchProps) {
   const [role, setRole] = useState<Position | null>(null);
   return (
     <section className="bench" aria-label="Danh sách cầu thủ" data-running={running || undefined}>
@@ -108,6 +145,7 @@ export function Bench({ cards, running, story, action, picked, onCourt, onGrab, 
           })}
         </ul>
       </div>
+      <PanelToggle panel={panel} low />
     </section>
   );
 }

@@ -8,7 +8,7 @@ import {
   A, attackAt, bend, cast, curve, defenseAt, defenseEnd, inCourt, MOST, spread,
   type Actor, type Man, type Plan, type Scene, type Side,
 } from "@/lib/custom";
-import { BallDot, Bench, Face, Ghost, ModeBar, place, Rivals, shortName, Surface, useAnimation, type Tab } from "./court";
+import { BallDot, Bench, Face, Ghost, ModeBar, PanelToggle, place, Rivals, shortName, Surface, useAnimation, type Panel, type Tab } from "./court";
 import Header from "./Header";
 import { cleanRoute, JobButton, JOBS, JobTags, Knob, nudge, onOurSide, usePull, type Job, type Trace } from "./routes";
 
@@ -38,7 +38,7 @@ function load(cards: Card[]): { side: Side; plans: Plans } {
   }
 }
 
-export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (side: Side) => Man[]; onOpen: (m: Tab) => void }) {
+export default function Custom({ panel, cards, seed, onOpen }: { panel: Panel; cards: Card[]; seed: (side: Side) => Man[]; onOpen: (m: Tab) => void }) {
   const [{ side, plans }, setAll] = useState(() => load(cards));
   const [pick, setPick] = useState<Pick>(null);
   // Đã bấm Đỡ bóng hoặc Đập bóng, đang chờ bấm vào một người.
@@ -233,6 +233,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
     : pickedCard ? `Bấm vào sân để đặt ${shortName(pickedCard)}.`
     : pickedMan ? "Bấm vào sân để vẽ đường chạy."
     : said ? said
+    : !men.length && !panel.open ? "Mở danh sách thẻ để chọn cầu\u00a0thủ."
     : !men.length ? "Kéo cầu\u00a0thủ vào bất\u00a0kỳ chỗ nào trên sân."
     : !drawn ? "Kéo mũi tên để vẽ đường chạy."
     : defending ? "Chọn người đập, rồi bấm Bắt đầu."
@@ -267,7 +268,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
   return (
     <>
       <Header here="/chien-thuat" />
-      <main className="tactics">
+      <main className="tactics" data-wide={!panel.open || undefined}>
         <section className="play" aria-label="Sân bóng">
           <ModeBar mode="custom" running={running} wipe={men.length ? wipe : null} onOpen={onOpen} />
           <div className="rounds sides">
@@ -277,6 +278,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
               ))}
             </div>}
             <button className="start" disabled={running || !men.length} onClick={start}>{phase === "done" ? "Chạy lại" : "Bắt đầu"}</button>
+            <PanelToggle panel={panel} />
           </div>
 
           <div className="stage">
@@ -364,6 +366,7 @@ export default function Custom({ cards, seed, onOpen }: { cards: Card[]; seed: (
         </section>
 
         <Bench
+          panel={panel}
           cards={cards}
           running={running}
           story={scene?.story ?? ""}
