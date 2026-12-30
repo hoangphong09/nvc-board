@@ -9,7 +9,7 @@ import {
   asMan, attackScript, ballAt, canPick, defenseScript, remaining, rewrite, rivalTime, shotAt, spotsAt, tell,
   type Edit, type Edits, type Jobs, type Script,
 } from "@/lib/play";
-import { BallDot, Bench, Face, Ghost, IconButton, ModeBar, MODES, place, Rivals, shortName, Surface, useAnimation, VIEW, type Mode, type Tab } from "./court";
+import { BallDot, Bench, Face, Ghost, IconButton, ModeBar, MODES, PanelToggle, place, Rivals, shortName, Surface, useAnimation, usePanel, VIEW, type Mode, type Tab } from "./court";
 import Custom from "./Custom";
 import Header from "./Header";
 import { cleanRoute, JobButton, JOBS, JobTags, Knob, nudge, usePull, type Job, type Trace } from "./routes";
@@ -48,6 +48,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const [trace, setTrace] = useState<Trace | null>(null);
   const [lifted, setLifted] = useState<{ slot: Slot; at: XY } | null>(null);
   const animate = useAnimation();
+  const panel = usePanel();
   const court = useRef<HTMLDivElement>(null);
 
   const byId = (id?: string) => cards.find((c) => c.id === id);
@@ -230,7 +231,11 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     setPick(pick && "card" in pick && pick.card === card.id ? null : { card: card.id });
   };
   const pressSlot = (slot: Slot) => {
-    if (!pick) return setPick({ slot });
+    if (!pick) {
+      // Ô trống thì bước tiếp theo là chọn người, nên mở lại danh sách nếu đang ẩn.
+      if (!lineup[slot]) panel.set(true);
+      return setPick({ slot });
+    }
     if ("card" in pick) return put(byId(pick.card)!, slot);
     if (pick.slot === slot) return setPick(null);
     const mover = byId(lineup[pick.slot]);
@@ -295,12 +300,13 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   };
 
   if (mode === "custom")
-    return <Custom cards={cards} seed={(side) => { const at = side === "defense" ? ready(rotation) : base(rotation); return SLOTS.flatMap((s) => (lineup[s] ? [{ id: lineup[s], at: at[s], path: [] }] : [])); }} onOpen={openTab} />;
+    return <Custom panel={panel} cards={cards} seed={(side) => { const at = side === "defense" ? ready(rotation) : base(rotation); return SLOTS.flatMap((s) => (lineup[s] ? [{ id: lineup[s], at: at[s], path: [] }] : [])); }} onOpen={openTab} />;
 
   const rot = ROTATIONS[rotation];
   const pickedSlot = pick && "slot" in pick ? pick.slot : null;
   const pickedCard = pick && "card" in pick ? byId(pick.card) : undefined;
   const live = phase === "go" || phase === "done";
+  const start = panel.open ? "Kéo cầu thủ vào một ô trên sân để bắt đầu." : "Bấm một ô trên sân để chọn cầu thủ.";
   const caption =
     paused ?
       asking ? `Bấm vào người sẽ ${asking === "passer" ? "đỡ" : "đập"} bóng.`
@@ -315,8 +321,8 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     : pickedSlot ? `Chọn cầu thủ cho ô ${POSITION_NAME[SLOT_ROLE[pickedSlot]].toLowerCase()}.`
     : defending && phase === "done" && !said ? "Bấm người khác để xem tiếp."
     : said && !(defending && filled) ? said
-    : defending ? (filled ? "Bấm một người để xem họ tấn công." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.")
-    : (filled ? "Bấm Giao bóng để xem cả đội di chuyển." : "Kéo cầu thủ vào một ô trên sân để bắt đầu.");
+    : defending ? (filled ? "Bấm một người để xem họ tấn công." : start)
+    : (filled ? "Bấm Giao bóng để xem cả đội di chuyển." : start);
 
   // Tab Tấn công: chú thích và nút nằm ở đầu cột bên phải. Trên điện thoại chỉ lúc đang chạy mới đưa xuống dưới.
   const story =
@@ -361,7 +367,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   return (
     <>
       <Header here="/chien-thuat" />
-      <main className="tactics">
+      <main className="tactics" data-wide={!panel.open || undefined}>
         <section className="play" aria-label="Sân bóng">
           <ModeBar mode={mode} running={running} wipe={filled ? wipe : null} onOpen={openTab} />
           <div className="rounds" role="group" aria-label="Vòng xoay">
@@ -371,6 +377,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                 {r + 1}
               </button>
             ))}
+            <PanelToggle panel={panel} />
           </div>
 
           <div className="stage">
@@ -455,6 +462,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
         </section>
 
         <Bench
+          panel={panel}
           cards={cards}
           running={running || paused}
           story={story}

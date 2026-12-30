@@ -190,6 +190,31 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .spot[data-low] { z-index: 1; } /* phụ công đứng giữa cụm, nhường bảng tên hai bên */
 .spot[data-low] .tag { top: calc(100% + .75rem); }
 .tag b { color: var(--edge); font-weight: 600; }
+/* Đóng, mở danh sách thẻ */
+.rounds .fold { margin-left: auto; padding: 0 .75rem; display: flex; align-items: center; gap: .5rem; white-space: nowrap; font-weight: 600; } .fold svg { flex: none; }
+.fold.low { display: none; }
+.stage { view-transition-name: san; } .bench { view-transition-name: the; }
+::view-transition-group(*) { animation-duration: .28s; animation-timing-function: cubic-bezier(.2,.8,.3,1); }
+::view-transition-old(*) { display: none; } ::view-transition-new(*) { animation: none; } /* sân lớn dần, không chồng hai ảnh mờ */
+.tactics[data-wide] :is(.bench h2, .roles, .bench ul) { display: none; }
+@media (min-width: 1001px), (min-width: 761px) and (orientation: landscape) {
+  /* Ẩn thẻ: tab, vòng xoay, chú thích dồn về cột trái, sân chiếm trọn chiều cao còn lại. */
+  .tactics[data-wide] {
+    --aside: 24rem; --gap: clamp(1.5rem, 3vw, 3rem);
+    --w: max(20rem, min(100vw - 2 * var(--side) - var(--aside) - var(--gap) - 1rem, (100dvh - 7.2rem) * 11 / 12.5, 62rem));
+    grid-template-columns: minmax(0, 35rem) minmax(var(--w), 1fr); grid-template-rows: auto auto 1fr;
+  }
+  .net:has(+ .tactics[data-wide]) { height: 7px; border-bottom: 0; }
+  .tactics[data-wide] .play { display: contents; }
+  .tactics[data-wide] :is(.modes, .rounds, .bench) { grid-column: 1; }
+  .tactics[data-wide] .stage { grid-column: 2; grid-row: 1 / 4; }
+  .tactics[data-wide] .bench { padding-top: .75rem; } .tactics[data-wide] .acts { padding-top: .75rem; }
+  .tactics[data-wide] { padding-bottom: 1rem; }
+}
+@media (max-width: 1100px) { .fold span { display: none; } .rounds .fold { padding: 0 .55rem; } }
+@media (max-width: 1000px) { .tactics[data-wide] { --aside: 22.75rem; } }
+@media (max-width: 1100px) and (min-width: 761px) and (orientation: landscape) { .tactics[data-wide] .modes > div { gap: .9rem; } .tactics[data-wide] .modes > div button { font-size: 1rem; } }
+@media (max-width: 900px) and (min-width: 761px) and (orientation: landscape) { .tactics[data-wide] { --aside: 20rem; } .tactics[data-wide] .rounds > span { display: none; } .tactics[data-wide] .modes > div button { font-size: .85rem; } }
 /* Tab Tuỳ chỉnh */
 .sides > div { display: flex; margin-right: auto; }
 .sides > div button { padding: 0 .8rem; } .sides > div button + button { margin-left: -2px; border-radius: 0 4px 4px 0; } .sides > div button:first-child { border-radius: 4px 0 0 4px; }
@@ -356,7 +381,20 @@ form input, form select { width: 100%; }
   .bench li b { display: block; position: relative; border-top: 3px solid var(--tint); padding-top: .15rem; font-size: .78rem; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bench li i { display: block; position: absolute; top: 2.85rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 700 .72rem/1.35rem var(--label); }
   .bench li button > span { inset: 1.5rem 0 auto; font-size: .72rem; padding: .05rem .35rem; }
+  .rounds .fold { display: none; }
+  .fold.low { position: absolute; z-index: 2; top: 0; right: calc(var(--side) - .7rem); display: grid; place-content: center; width: 2.75rem; height: 2.75rem; color: var(--chalk); }
+  .bench[data-running] .fold.low { z-index: 3; }
+  .roles { padding-right: calc(var(--side) + 2.3rem); max-width: 36rem; }
+  /* Ẩn thẻ: chỉ còn một thanh thấp, cao cố định để sân không nhảy cỡ khi bắt đầu chạy. */
+  .tactics[data-wide] .stage { align-content: center; }
+  .tactics[data-wide] .bench { display: flex; align-items: center; gap: .6rem; min-height: calc(4.25rem + env(safe-area-inset-bottom)); padding-inline: var(--side) calc(var(--side) - .7rem); }
+  .tactics[data-wide] .bench:not([data-running]) h2 { display: block; flex: 1; font-size: 1rem; }
+  .tactics[data-wide] .bench .story { position: static; flex: 1; min-width: 0; padding: 0; font-size: .85rem; text-align: left; place-content: center start; }
+  .tactics[data-wide] .bench .acts { position: static; padding: 0; gap: .4rem; }
+  .tactics[data-wide] .acts .with-icon { width: 2.75rem; padding: 0; gap: 0; font-size: 0; } .tactics[data-wide] .acts svg { margin: 0; }
+  .tactics[data-wide] .fold.low { position: static; flex: none; }
+  .tactics[data-wide] .bench:not([data-running]) .fold.low::after { content: ""; position: absolute; inset: 0; } /* bấm đâu trên thanh cũng mở */
 }
 @media (max-width: 1000px) and (min-width: 761px) and (orientation: landscape) { .modes > div { gap: 1.1rem; } .modes > div button, .story { font-size: 1rem; } }
-@media (max-width: 370px) { .steps button { white-space: nowrap; padding: 0 .8rem; } .top { gap: .75rem; } .top h1 { font-size: 1rem; } .top nav { gap: .8rem; } .top nav a { font-size: .85rem; } .modes > div { gap: .75rem; } .modes > div button { font-size: .74rem; } .call:has(.serve:not(.next)) p, .call .serve span { display: none; } .call .serve::first-letter { text-transform: uppercase; } .rounds.sides > div button { padding: 0 .3rem; font-size: .85rem; } .pitch[data-free] .serve { font-size: .88rem; } .pitch[data-free] .call { gap: .3rem; } .job { padding: 0 .3rem; height: 2.3rem; } .job.out { width: 2rem; } .job span { font-size: .66rem; } }
+@media (max-width: 370px) { .roles button { white-space: nowrap; min-width: 0; font-size: .88rem; padding: 0 .4rem; } .tactics[data-wide] .bench .story { font-size: .76rem; line-height: 1.2; } .steps button { white-space: nowrap; padding: 0 .8rem; } .top { gap: .75rem; } .top h1 { font-size: 1rem; } .top nav { gap: .8rem; } .top nav a { font-size: .85rem; } .modes > div { gap: .75rem; } .modes > div button { font-size: .74rem; } .call:has(.serve:not(.next)) p, .call .serve span { display: none; } .call .serve::first-letter { text-transform: uppercase; } .rounds.sides > div button { padding: 0 .3rem; font-size: .85rem; } .pitch[data-free] .serve { font-size: .88rem; } .pitch[data-free] .call { gap: .3rem; } .job { padding: 0 .3rem; height: 2.3rem; } .job.out { width: 2rem; } .job span { font-size: .66rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
