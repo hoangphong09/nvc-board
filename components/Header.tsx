@@ -10,7 +10,7 @@ export default function Header({ here }: { here: (typeof LINKS)[number]["href"] 
   return (
     <>
       <header className="top">
-        <h1>NVC Board</h1>
+        <h1><Link href="/" title="Về trang chủ">NVC Board</Link></h1>
         <nav aria-label="Các trang">
           {LINKS.map((l) => (
             <Link key={l.href} href={l.href} aria-current={l.href === here ? "page" : undefined}>
