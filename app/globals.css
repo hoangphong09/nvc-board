@@ -172,8 +172,10 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .spot { position: absolute; z-index: 1; width: 12.8cqw; height: 12.8cqw; translate: -50% -50%; touch-action: none; }
 .spot[data-fit] { z-index: 2; cursor: grab; }
 .spot:focus-visible { outline: none; } .spot:focus-visible .disc { outline: 3px solid var(--SSR); outline-offset: 4px; }
-.disc { --ring: var(--chalk); display: grid; place-content: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 3px dashed var(--ring); background: #0a2621b0; font: 700 clamp(.78rem, 3.6cqw, 1.45rem)/1 var(--label); transition: scale .15s; }
-.disc img { width: 11cqw; height: 100%; max-width: none; object-fit: cover; object-position: 50% 15%; scale: 1.18; pointer-events: none; }
+.disc { --ring: var(--chalk); position: relative; display: grid; place-content: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; border: 3px dashed var(--ring); background: #0a2621b0; font: 700 clamp(.78rem, 3.6cqw, 1.45rem)/1 var(--label); transition: scale .15s; }
+/* Thẻ chưa có hình riêng: cắt trong vùng chỉ có người: trên chỉ số và ký hiệu vị trí, bên trong viền thẻ. Đúng cho mọi thẻ khung 8:11. */
+.disc img { position: absolute; width: 125%; height: auto; max-width: none; aspect-ratio: 8/11; left: -9.8%; top: -13.4%; object-fit: cover; pointer-events: none; }
+.disc img.whole { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; } /* hình cắt sẵn, lib/portrait.ts */
 .spot[data-fit] .disc { border: .75cqw solid var(--ring); box-shadow: 0 0 0 2px var(--ink), 0 5px 12px #0007; background: var(--ink); }
 [data-fit=ok] { --edge: var(--ok); } [data-fit=bad] { --edge: var(--bad); }
 .spot[data-fit] .disc { --ring: var(--edge); }
@@ -357,7 +359,7 @@ form input, form select { width: 100%; }
   .call[data-mode=defense] { padding-top: .25rem; } .call { gap: .4rem; line-height: 1.3; } .call p { font-size: clamp(.8rem, 3.6cqw, 1.15rem); } .call[data-phase=done][data-mode=attack] p { position: absolute; opacity: 0; }
   .serve { font-size: clamp(.85rem, 3.6cqw, 1.3rem); min-height: 2.5rem; padding: 0 .7rem; }
   .pitch:not([data-free]) .call { inset-inline: 2%; } .pitch:not([data-free]) .call p, .pitch[data-free] .call:not(:has(.job)) p { padding: 0 calc(9% + .4rem); }
-  .spot { width: 14.5cqw; height: 14.5cqw; } .disc img { width: 12.6cqw; } .mark { width: 1.15rem; height: 1.15rem; font-size: .72rem; }
+  .spot { width: 14.5cqw; height: 14.5cqw; } .mark { width: 1.15rem; height: 1.15rem; font-size: .72rem; }
   .tag { font-size: clamp(.68rem, 2.7cqw, 1rem); padding: .05rem .25rem; }
   .bench { flex: none; min-width: 0; background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }
   .bench { position: relative; }
@@ -377,9 +379,9 @@ form input, form select { width: 100%; }
   .bench ul::-webkit-scrollbar { display: none; }
   .bench li { flex: 0 0 4.6rem; }
   .bench li button { touch-action: pan-x; border-radius: 6px; }
-  .bench li img { height: 4.2rem; object-fit: cover; object-position: 50% 13%; border-radius: 6px; }
+  .bench li img { height: 3.9rem; object-fit: cover; object-position: 50% 5%; border-radius: 6px; } /* dừng ngay trên chỉ số */
   .bench li b { display: block; position: relative; border-top: 3px solid var(--tint); padding-top: .15rem; font-size: .78rem; font-weight: 500; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bench li i { display: block; position: absolute; top: 2.85rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 700 .72rem/1.35rem var(--label); }
+  .bench li i { display: block; position: absolute; top: 2.55rem; right: 0; padding: 0 .3rem; background: var(--ink); font: 700 .72rem/1.35rem var(--label); }
   .bench li button > span { inset: 1.5rem 0 auto; font-size: .72rem; padding: .05rem .35rem; }
   .rounds .fold { display: none; }
   .fold.low { position: absolute; z-index: 2; top: 0; right: calc(var(--side) - .7rem); display: grid; place-content: center; width: 2.75rem; height: 2.75rem; color: var(--chalk); }
