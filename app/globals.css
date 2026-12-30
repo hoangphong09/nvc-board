@@ -183,6 +183,11 @@ button.rival:enabled { background: var(--SSR); border-color: var(--SSR); color: 
 .spot[aria-pressed=true] .disc, .spot[data-over] .disc { scale: 1.14; }
 .spot[aria-pressed=true] .disc { outline: 3px solid var(--SSR); outline-offset: 4px; }
 .spot[data-lifted]:not([data-over]) { opacity: .35; }
+.spot.leaving { pointer-events: none; }
+/* Lời nhắc thay phụ công, chỉ lên ô đang trống */
+.swap { --tip: 50%; position: absolute; z-index: 3; translate: -50% 0; white-space: nowrap; min-height: 2.75rem; padding: 0 .9rem; border-radius: 6px; background: var(--SSR); color: var(--ink); font: 700 1rem/1.2 var(--label); box-shadow: 0 4px 12px #0006; }
+.swap::before { content: ""; position: absolute; left: var(--tip); bottom: calc(100% - 1px); translate: -50%; border: .5rem solid transparent; border-top: 0; border-bottom-color: var(--SSR); }
+.swap[data-side=left] { --tip: 36%; } .swap[data-side=right] { --tip: 64%; }
 .spot[data-receiving]::before { content: ""; position: absolute; inset: -1.6cqw; border-radius: 50%; border: 3px solid var(--SSR); animation: ring .9s ease-in-out infinite alternate; }
 @keyframes ring { from { scale: .94; opacity: .5; } }
 .mark { position: absolute; top: -.4cqw; right: -.4cqw; display: grid; place-content: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--edge); color: var(--ink); border: 2px solid var(--ink); font-size: .85rem; font-weight: 600; line-height: 1; }
@@ -359,6 +364,7 @@ form input, form select { width: 100%; }
   .call[data-mode=defense] { padding-top: .25rem; } .call { gap: .4rem; line-height: 1.3; } .call p { font-size: clamp(.8rem, 3.6cqw, 1.15rem); } .call[data-phase=done][data-mode=attack] p { position: absolute; opacity: 0; }
   .serve { font-size: clamp(.85rem, 3.6cqw, 1.3rem); min-height: 2.5rem; padding: 0 .7rem; }
   .pitch:not([data-free]) .call { inset-inline: 2%; } .pitch:not([data-free]) .call p, .pitch[data-free] .call:not(:has(.job)) p { padding: 0 calc(9% + .4rem); }
+  .swap { font-size: .88rem; padding: 0 .7rem; }
   .spot { width: 14.5cqw; height: 14.5cqw; } .mark { width: 1.15rem; height: 1.15rem; font-size: .72rem; }
   .tag { font-size: clamp(.68rem, 2.7cqw, 1rem); padding: .05rem .25rem; }
   .bench { flex: none; min-width: 0; background: var(--ink); padding-bottom: env(safe-area-inset-bottom); }

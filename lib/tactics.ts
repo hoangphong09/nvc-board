@@ -85,6 +85,13 @@ export const front = (r: Rotation, s: Slot) => [2, 3, 4].includes(r.zone[s]);
 
 export const base = (r: number) => spots((s) => ZONES[ROTATIONS[r].zone[s]]);
 
+/**
+ * Đội có hai phụ công đứng chéo nhau, libero luôn thay người đang ở hàng dưới. Phụ công thứ nhất ở hàng trên các vòng 6, 1, 2;
+ * người thứ hai ở các vòng 3, 4, 5. Đi qua ranh giới này là lúc libero sắp lên hàng trên nên phải đổi người.
+ */
+const secondMiddle = (r: number) => r >= 2 && r <= 4;
+export const swapsMiddle = (from: number, to: number) => secondMiddle(from) !== secondMiddle(to);
+
 /** Vị trí sở trường: gần như giống nhau ở cả sáu vòng, chỉ khác ai đang ở hàng trên. Vòng 1 thì hai biên giữ nguyên người. */
 export const switched = (r: number) =>
   spots((s) => {
