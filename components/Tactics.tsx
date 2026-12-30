@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { POSITION_NAME, type Card } from "@/lib/card";
-import { base, between, ROTATIONS, SLOT_ROLE, SLOTS, T, trail, type Frame, type Slot, type XY } from "@/lib/tactics";
+import { base, between, clamp, ease, mix, ROTATIONS, SLOT_ROLE, SLOTS, swapsMiddle, T, trail, type Frame, type Slot, type XY } from "@/lib/tactics";
 import { D, explain, ready, type Attack } from "@/lib/defense";
 import { along, bend, curve, inCourt, spread } from "@/lib/custom";
 import {
@@ -17,6 +17,8 @@ import { cleanRoute, JobButton, JOBS, JobTags, Knob, nudge, usePull, type Job, t
 type Lineup = Partial<Record<Slot, string>>;
 type Pick = { card: string } | { slot: Slot } | null;
 type Phase = "setup" | "ready" | "go" | "paused" | "done";
+/** Phụ công vừa xoay xuống hàng dưới, đang nhường chỗ cho libero rồi ra khỏi sân. */
+type Leaving = { card: string; at: XY; seen: number };
 type Drag = { card: Card; from: Slot | null; x: number; y: number; over: Slot | null; inside: boolean };
 
 const SAVED = "nvc-doi-hinh";
@@ -47,6 +49,9 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const [asking, setAsking] = useState<Job | null>(null);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [lifted, setLifted] = useState<{ slot: Slot; at: XY } | null>(null);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  /** Phụ công vừa ra sân, khi ô phụ công hàng trên còn chờ người mới. */
+  const [relieved, setRelieved] = useState<string | null>(null);
   const animate = useAnimation();
   const panel = usePanel();
   const court = useRef<HTMLDivElement>(null);
@@ -76,6 +81,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   }, [cards]);
   const change = (next: Lineup) => {
     setLineup(next);
+    if (next.mb) setRelieved(null);
     setWiped(null);
     try {
       localStorage.setItem(SAVED, JSON.stringify(next));
@@ -87,6 +93,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     setAsking(null);
     setTrace(null);
     setLifted(null);
+    setLeaving(null);
   };
 
   const goTo = (r: number, m = mode) => {
@@ -99,12 +106,39 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     setSaid("");
     dropEdits();
     setScript(null);
-    animate(0.8, (t) => setFrame({ spots: between(from, to, t / 0.8), ball: null }));
+    const settle = () => animate(0.8, (t) => setFrame({ spots: between(from, to, t / 0.8), ball: null }));
+    if (!swapsMiddle(rotation, r)) return settle();
+
+    // Chưa ai vào thay mà đã quay lại nửa vòng của người vừa ra thì người đó trở lại ô cũ.
+    if (!lineup.mb && relieved && byId(relieved) && !SLOTS.some((s) => lineup[s] === relieved)) {
+      change({ ...lineup, mb: relieved });
+      return settle();
+    }
+    const out = lineup.mb;
+    if (out) {
+      const next = { ...lineup };
+      delete next.mb;
+      change(next);
+      setRelieved(out);
+    }
+    // Xoay đúng luật trước: phụ công xuống hàng dưới, libero lên hàng trên. Rồi libero đổi xuống, để trống ô phụ công.
+    const side: XY = [to.li[0] > 4.5 ? 9.7 : -0.7, to.li[1] + 0.5];
+    animate(
+      2,
+      (t) => {
+        const down = ease(clamp((t - 1.1) / 0.9));
+        const turned = between(from, { ...to, li: to.mb }, t / 0.8);
+        setFrame({ spots: { ...turned, mb: to.mb, li: mix(turned.li, to.li, down) }, ball: null });
+        if (out) setLeaving({ card: out, at: down ? mix(to.li, side, down) : mix(from.mb, to.li, ease(clamp(t / 0.8))), seen: 1 - down });
+      },
+      () => setLeaving(null),
+    );
   };
 
   const wipe = () => {
     const old = lineup;
     change({});
+    setRelieved(null);
     setPick(null);
     goTo(rotation);
     setWiped(old);
@@ -307,6 +341,8 @@ export default function Tactics({ cards }: { cards: Card[] }) {
   const pickedCard = pick && "card" in pick ? byId(pick.card) : undefined;
   const live = phase === "go" || phase === "done";
   const start = panel.open ? "Kéo cầu thủ vào một ô trên sân để bắt đầu." : "Bấm một ô trên sân để chọn cầu thủ.";
+  const vacant = relieved !== null && !lineup.mb && !running && !paused;
+  const gone = byId(relieved ?? undefined);
   const caption =
     paused ?
       asking ? `Bấm vào người sẽ ${asking === "passer" ? "đỡ" : "đập"} bóng.`
@@ -319,6 +355,7 @@ export default function Tactics({ cards }: { cards: Card[] }) {
     : pickedCard ? `Chọn một ô trên sân cho ${pickedCard.name}.`
     : pickedSlot && lineup[pickedSlot] ? `Chọn ô khác để đổi chỗ ${byId(lineup[pickedSlot])!.name}, hoặc chọn người thay.`
     : pickedSlot ? `Chọn cầu thủ cho ô ${POSITION_NAME[SLOT_ROLE[pickedSlot]].toLowerCase()}.`
+    : vacant && phase !== "done" ? defending ? "Hàng trên đang thiếu một phụ công." : `${nameOf("li") ?? "Libero"} xuống hàng dưới${gone ? ` thay ${shortName(gone)}` : ""}. Hãy đưa một phụ công mới vào ô đang trống ở hàng trên.`
     : defending && phase === "done" && !said ? "Bấm người khác để xem tiếp."
     : said && !(defending && filled) ? said
     : defending ? (filled ? "Bấm một người để xem họ tấn công." : start)
@@ -438,6 +475,17 @@ export default function Tactics({ cards }: { cards: Card[] }) {
                   </button>
                 );
               })}
+              {leaving && byId(leaving.card) && (
+                <span className="spot leaving" data-fit={byId(leaving.card)!.position === "MB" ? "ok" : "bad"} style={{ ...place(leaving.at), opacity: leaving.seen }} aria-hidden="true">
+                  <span className="disc"><Face card={byId(leaving.card)!} /></span>
+                  <span className="tag" style={{ translate: tagShift(leaving.at, false) }}><b>MB</b> {shortName(byId(leaving.card)!)}</span>
+                </span>
+              )}
+              {vacant && phase !== "done" && !leaving && !drag && pickedSlot !== "mb" && (
+                <button className="swap" style={place([Math.max(2, Math.min(7, shown.spots.mb[0])), shown.spots.mb[1] + (defending ? 1.45 : 1)])} data-side={shown.spots.mb[0] < 2 ? "left" : shown.spots.mb[0] > 7 ? "right" : undefined} onClick={press(() => pressSlot("mb"))}>
+                  Thay MB mới vào đây
+                </button>
+              )}
               {paused &&
                 men.map((m, i) => {
                   const s = SLOTS[i];
